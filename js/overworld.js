@@ -18,6 +18,7 @@
     constructor(onStartDuel) {
       this.onStartDuel = onStartDuel;
       this.active = false;
+      window.mythosOverworld = this;
 
       // 16x12 visible grid @ 64px per tile (1024x768 viewport)
       this.COLS = 16;
@@ -687,11 +688,19 @@
 
       this.canvas = document.getElementById('overworld-canvas');
       this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+      this._viewportDirty = true;
+      this._filteredSpriteCache = new Map();
 
       if (this.canvas) {
         this.canvas.width = this.COLS * this.TILE;
         this.canvas.height = this.ROWS * this.TILE;
-        this.syncCanvasViewport();
+        if (typeof ResizeObserver !== 'undefined') {
+          this._canvasResizeObserver = new ResizeObserver(() => {
+            this._viewportDirty = true;
+          });
+          this._canvasResizeObserver.observe(this.canvas);
+        }
+        this.syncCanvasViewport(true);
         this.initPhoneSystem();
         this.bindEvents();
         this.initTouchControls();
@@ -6310,24 +6319,25 @@
       const rawCopies = this._collectGradableCardCopies().filter(x => x.cond && !x.cond.isGraded);
       const focusedPrevKey = this._gradingSelectedRawKey;
       let focusedMovedKey = null;
+      const usedKeys = new Set();
       for (let i = 0; i < this._gradingDropoffSlots.length; i++) {
         const condRef = this._gradingDropoffSlotConds[i] || null;
+        const prevSlotKey = this._gradingDropoffSlots[i] || null;
+        let match = null;
         if (condRef) {
-          const match = rawCopies.find(x => x.cond === condRef);
-          if (match) {
-            if (this._gradingDropoffSlots[i] === focusedPrevKey) focusedMovedKey = match.key;
-            this._gradingDropoffSlots[i] = match.key;
-          } else {
-            this._gradingDropoffSlots[i] = null;
-            this._gradingDropoffSlotConds[i] = null;
-          }
-        } else if (this._gradingDropoffSlots[i]) {
-          const match = rawCopies.find(x => x.key === this._gradingDropoffSlots[i]);
-          if (match) {
-            this._gradingDropoffSlotConds[i] = match.cond;
-          } else {
-            this._gradingDropoffSlots[i] = null;
-          }
+          match = rawCopies.find(x => x.cond === condRef && !usedKeys.has(x.key)) || null;
+        }
+        if (!match && prevSlotKey) {
+          match = rawCopies.find(x => x.key === prevSlotKey && !usedKeys.has(x.key)) || null;
+        }
+        if (match) {
+          usedKeys.add(match.key);
+          if (prevSlotKey === focusedPrevKey) focusedMovedKey = match.key;
+          this._gradingDropoffSlots[i] = match.key;
+          this._gradingDropoffSlotConds[i] = match.cond;
+        } else {
+          this._gradingDropoffSlots[i] = null;
+          this._gradingDropoffSlotConds[i] = null;
         }
       }
       if (focusedMovedKey) this._gradingSelectedRawKey = focusedMovedKey;
@@ -16767,6 +16777,29 @@
           <span class="grading-tab-pill is-open">Planned: ${activeWin.appt.cardCountLabel || '1'}</span>
         `;
         body.appendChild(schedBanner);
+      } else {
+        const nextWin = this.getNextUpcomingMgsAppointment?.() || null;
+        const closedBanner = document.createElement('div');
+        closedBanner.className = 'grading-status-banner is-closed';
+        closedBanner.innerHTML = `
+          <div>
+            <strong>🔒 No Active Drop-Off Window Right Now</strong>
+            <div style="font-size:11.5px;color:#fde68a;margin-top:2px;">${
+              nextWin
+                ? `Next booked window: <b>${this.getMgsDayLabel(nextWin.appt.dayNumber)}</b> (${nextWin.win.label}: ${nextWin.win.range}). You can still stage &amp; inspect cards now, then submit during your window.`
+                : 'Book a drop-off window in your phone\'s <b>MGS App</b> first. You can still stage &amp; inspect cards here before submitting.'
+            }</div>
+          </div>
+          <button type="button" class="ui-btn shop-shelf-btn" id="btn-grading-open-scheduler">📱 Schedule Drop-Off</button>
+        `;
+        body.appendChild(closedBanner);
+        closedBanner.querySelector('#btn-grading-open-scheduler')?.addEventListener('click', () => {
+          if (window.sounds?.playClick) window.sounds.playClick();
+          this.closeGradingModal();
+          this.mgsActiveTab = 'schedule';
+          this.togglePhoneModal(true);
+          this.openPhoneApp('mgs');
+        });
       }
 
       const slotCount = this.getMgsDropoffSlotCount(activeWin);
@@ -16780,13 +16813,18 @@
       }
 
       const filledKeys = this._gradingDropoffSlots.filter(Boolean);
-      if (!this._gradingSelectedRawKey || !validRawKeys.has(this._gradingSelectedRawKey)) {
+      if (!this._gradingSelectedRawKey || !filledKeys.includes(this._gradingSelectedRawKey)) {
         this._gradingSelectedRawKey = filledKeys[0] || null;
       }
       const focusedRaw = rawItems.find(x => x.key === this._gradingSelectedRawKey) || null;
       const trayCount = filledKeys.length;
       const trayTotal = Math.round(trayCount * activeTier.price * 100) / 100;
       const canSubmitTray = Boolean(activeWin) && trayCount > 0 && (this.gold || 0) >= trayTotal;
+      const submitBtnLabel = !activeWin
+        ? '🔒 Scheduled Window Required to Submit'
+        : (trayCount > 0 && (this.gold || 0) < trayTotal
+          ? `💰 Need ${this.formatMoney(trayTotal)} (Have ${this.formatMoney(this.gold || 0)})`
+          : `💳 Place ${trayCount || ''} Card${trayCount === 1 ? '' : 's'} &amp; Pay (${this.formatMoney(trayTotal)})`);
 
       const speedButtonsHtml = tiers.map(t => `
         <button type="button" class="grading-speed-btn${t.id === activeTier.id ? ' active' : ''}" data-mgs-tier="${t.id}">
@@ -16810,7 +16848,7 @@
               <span style="color:#fde047;font-weight:900;">${this.formatMoney(trayTotal)}</span>
             </div>
             <button type="button" class="ui-btn primary-btn" id="btn-submit-mgs-tray" style="width:100%;" ${canSubmitTray ? '' : 'disabled'}>
-              ${activeWin ? `💳 Place ${trayCount || ''} Card${trayCount === 1 ? '' : 's'} &amp; Pay (${this.formatMoney(trayTotal)})` : '🔒 Scheduled Window Required to Submit'}
+              ${submitBtnLabel}
             </button>
           </div>
         </div>
@@ -16971,12 +17009,17 @@
     ensureSlotCopies(slot) {
       if (!this.isMythosCardRecord(slot)) return null;
       const qty = Math.max(1, Math.round(Number(slot.qty) || 1));
-      const hydrate = (c) => window.MythosCardGrading?.ensureHydratedCondition
-        ? window.MythosCardGrading.ensureHydratedCondition(this.cloneCardCondition(c) || this.createDefaultCardCondition())
-        : (this.cloneCardCondition(c) || this.createDefaultCardCondition());
+      const hydrate = (c) => {
+        if (c && typeof c === 'object') {
+          return window.MythosCardGrading?.ensureHydratedCondition
+            ? window.MythosCardGrading.ensureHydratedCondition(c)
+            : c;
+        }
+        return this.createDefaultCardCondition();
+      };
       let copies = Array.isArray(slot.copies)
         ? slot.copies.map(hydrate)
-        : (slot.condition ? [hydrate(slot.condition)] : []);
+        : (slot.condition ? [hydrate(this.cloneCardCondition(slot.condition) || slot.condition)] : []);
       if (copies.length > qty) copies = copies.slice(0, qty);
       while (copies.length < qty) copies.push(this.createDefaultCardCondition());
       slot.copies = copies;
@@ -24684,7 +24727,7 @@
     }
 
     closeCharacterCreator() {
-      const modal = document.getElementById('creator-modal');
+      const modal = this._creatorModalEl || (this._creatorModalEl = document.getElementById('creator-modal'));
       if (!modal || modal.classList.contains('hidden')) return;
       if (window.sounds?.playClick) window.sounds.playClick();
       modal.classList.add('hidden');
@@ -24849,7 +24892,7 @@
     }
 
     renderCreatorPreview() {
-      const modal = document.getElementById('creator-modal');
+      const modal = this._creatorModalEl || (this._creatorModalEl = document.getElementById('creator-modal'));
       if (!modal || modal.classList.contains('hidden')) return;
       const pCanvas = document.getElementById('cc-preview-canvas');
       if (!pCanvas) return;
@@ -25106,7 +25149,8 @@
       });
 
       window.addEventListener('resize', () => {
-        this.syncCanvasViewport();
+        this._viewportDirty = true;
+        this.syncCanvasViewport(true);
       });
 
       const screenToWorldTile = (clientX, clientY) => {
@@ -26613,7 +26657,8 @@
 
     /** Single-source wooden picket fence placements (x, y, width in tiles). */
     getExteriorFences() {
-      return [
+      if (this._exteriorFencesCache) return this._exteriorFencesCache;
+      this._exteriorFencesCache = [
         [0.80, 3.84, 0.70],
         [2.35, 3.84, 1.90],
         [10.50, 3.84, 1.90],
@@ -26638,11 +26683,13 @@
         [-8.85, 3.84, 1.25],
         [-6.60, 3.84, 1.20]
       ];
+      return this._exteriorFencesCache;
     }
 
     /** Single-source Option D countryside border segments flanking all Meadowbrook dirt roads. */
     getRuralOptionDFenceSegments() {
-      return [
+      if (this._ruralOptionDFenceSegmentsCache) return this._ruralOptionDFenceSegmentsCache;
+      this._ruralOptionDFenceSegmentsCache = [
         // Gateway E-W (y = -1.35) — pull-off opening at x = 18.65..20.95 for Roadside Farmstand
         { orient: 'h', x1: -6.20, x2: 12.45, y: -2.22, side: 'north' },
         { orient: 'h', x1: 17.20, x2: 18.65, y: -2.22, side: 'north' },
@@ -26689,6 +26736,7 @@
         { orient: 'v', y1: 1.00, y2: 3.00, x: 27.20, side: 'west' },
         { orient: 'v', y1: -11.15, y2: 2.45, x: 29.00, side: 'east' }
       ];
+      return this._ruralOptionDFenceSegmentsCache;
     }
 
     /** Single-source lantern pillar tile coordinates across every Option D rural fence segment. */
@@ -26760,7 +26808,8 @@
 
     /** Single-source exterior tree & shrub placements [tileX, tileY, radius, isAutumn, zone]. */
     getExteriorTreeClusters() {
-      return [
+      if (this._exteriorTreeClustersCache) return this._exteriorTreeClustersCache;
+      this._exteriorTreeClustersCache = [
         // North Block
         [6.0, 0.9, 24, true, 'town'],
         [6.0, 2.0, 22, false, 'town'],
@@ -26821,6 +26870,7 @@
         [32.35, 29.40, 23, true, 'town'],
         [31.20, 30.85, 22, false, 'town']
       ];
+      return this._exteriorTreeClustersCache;
     }
 
     /** Compact ground-base hitboxes (boxes & ellipses in tiles) for fountains, benches, and plaza trunks. */
@@ -28527,7 +28577,7 @@
     syncAreaBgm(force = false) {
       if (!force && !this.active) return;
       if (!force) {
-        const introModal = document.getElementById('intro-modal');
+        const introModal = this._introModalEl || (this._introModalEl = document.getElementById('intro-modal'));
         if (introModal && !introModal.classList.contains('hidden')) return;
       }
       const track = this.getBgmTrackForArea(this.currentArea);
@@ -28626,7 +28676,7 @@
       }
       let moved = false;
       const isInterior = this.currentArea !== 'exterior';
-      const moveScale = (this.isMobileViewport() ? 1.0 : 1.0125) * (isInterior ? 0.6 : 1.3);
+      const moveScale = (this.isMobileViewport() ? 1.0 : 1.0125) * (isInterior ? 0.75 : 1.3);
 
       if (this.keys['w'] || this.keys['arrowup']) { dy = -1; this.player.dir = 'up'; this.clearClickMoveTarget(); }
       else if (this.keys['s'] || this.keys['arrowdown']) { dy = -1 * -1; this.player.dir = 'down'; this.clearClickMoveTarget(); }
@@ -28726,7 +28776,7 @@
 
           this.areaTransitionCooldown = 25;
           this.updateHUDSaveInfo();
-        } else if (this.currentArea === 'exterior' && this.player.x >= 1.65 && this.player.x <= 2.3 && this.player.y <= 2.75) {
+        } else if (this.currentArea === 'exterior' && this.player.x >= 1.65 && this.player.x <= 2.3 && this.player.y <= 2.75 && this.player.y >= 2.0) {
           // Step back inside your House through the Screen Door
           if (window.sounds?.playMove) window.sounds.playMove();
           this.currentArea = 'interior';
@@ -28748,7 +28798,7 @@
           // Save game upon entering player's house
           this.saveWorldData(this.draftAppearance);
           this.showAutosaveIndicator('💾 Game Saved — Home');
-        } else if (this.currentArea === 'exterior' && this.hasOpenedStarterPack && this.player.x >= 9.7 && this.player.x <= 10.35 && this.player.y <= 2.85) {
+        } else if (this.currentArea === 'exterior' && this.hasOpenedStarterPack && this.player.x >= 9.7 && this.player.x <= 10.35 && this.player.y <= 2.85 && this.player.y >= 2.0) {
           // Step inside Mike's / AJ's House for your Mythos Battle!
           if (window.sounds?.playMove) window.sounds.playMove();
           this.currentArea = 'friend_interior';
@@ -38673,7 +38723,18 @@
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
       this._extDepthProps = [];
+      const extZoom = this.getAreaZoom();
+      const extCamX = Number.isFinite(this.cameraX) ? this.cameraX : 0;
+      const extCamY = Number.isFinite(this.cameraY) ? this.cameraY : 0;
+      const cullPad = 280;
+      const extViewMinX = extCamX - cullPad;
+      const extViewMaxX = extCamX + (this.canvas ? this.canvas.width : 1024) / extZoom + cullPad;
+      const extViewMinY = extCamY - cullPad;
+      const extViewMaxY = extCamY + (this.canvas ? this.canvas.height : 768) / extZoom + cullPad;
+      const isExtRectVisible = (x, y, w, h) =>
+        (x + w) >= extViewMinX && x <= extViewMaxX && (y + h) >= extViewMinY && y <= extViewMaxY;
       const queueExtSprite = (img, dx, dy, dw, dh, sortY) => {
+        if (!isExtRectVisible(dx, dy, dw, dh)) return;
         const rx = Math.round(dx), ry = Math.round(dy), rw = Math.round(dw), rh = Math.round(dh);
         this._extDepthProps.push({
           sortY: Math.round(sortY),
@@ -39414,6 +39475,7 @@
 
       // OAKHAVEN FISHMONGER SHOP (West of Oakhaven Bistro: x = -23.6..-18.8, y = 28.8..31.7)
       const drawFishmongerShop = () => {
+        if (!isExtRectVisible(-24.5 * S, 26.5 * S, 6.5 * S, 7.0 * S)) return;
         if (!this.isImgReady('fishmonger_shop')) return;
         const img = this.owSprites.fishmonger_shop;
         const hxTile = -23.60;
@@ -39444,6 +39506,7 @@
       // OAKHAVEN BISTRO (3 Blocks West of Roundabout: x = -17.6..-13.4, y = 28.9..31.7)
       // Harmonized with drawMythosCardShop() & town Craftsman architecture!
       const drawOakhavenBistro = () => {
+        if (!isExtRectVisible(-18.8 * S, 26.5 * S, 6.5 * S, 7.0 * S)) return;
         const rx = Math.round(-17.6 * S), ry = Math.round(28.9 * S);
         const rw = Math.round(4.2 * S), rh = Math.round(2.8 * S);
         const sx = Math.round(-17.28 * S);
@@ -39472,19 +39535,14 @@
           ctx.fill();
 
           if (this.isImgReady('shop_banner')) {
-            const bImg = this.owSprites.shop_banner;
+            const bImg = this.getFilteredSprite(this.owSprites.shop_banner, 'hue-rotate(130deg) saturate(1.18)');
             const bh = 64;
             const bw = Math.round(bh * (bImg.width / bImg.height));
-            ctx.save();
-            ctx.filter = 'hue-rotate(130deg) saturate(1.18)';
             ctx.drawImage(bImg, Math.round(dx - bw - 4), Math.round(wallY + 2), bw, bh);
-            ctx.restore();
           }
 
-          ctx.save();
-          ctx.filter = 'sepia(0.18) hue-rotate(-12deg) saturate(1.08)';
-          ctx.drawImage(shopImg, dx, dy, dw, dh);
-          ctx.restore();
+          const tintedShopImg = this.getFilteredSprite(shopImg, 'sepia(0.18) hue-rotate(-12deg) saturate(1.08)');
+          ctx.drawImage(tintedShopImg, dx, dy, dw, dh);
 
           // Replace the rooftop sign face on card_shop.png with matching pixel-beveled "OAKHAVEN BISTRO" signboard
           const sBoxX = dx + Math.round(dw * 0.214);
@@ -39606,6 +39664,7 @@
       // 2-Story Craftsman Brick & Timber Apartment House with 4 Upper Suite Bays
       // Shared helper for calibrated high-res exterior building sprites with shadow & night glow
       const drawCalibratedExteriorSprite = (spriteKey, rx, ry, rw, rh, cx, wallWFrac, wallBaseFrac, isNight, glowSpots = []) => {
+        if (!isExtRectVisible(rx - 80, ry - 180, rw + 160, rh + 220)) return true;
         if (!this.isImgReady(spriteKey)) return false;
         const img = this.owSprites[spriteKey];
         const dw = Math.round(rw / wallWFrac);
@@ -39640,6 +39699,7 @@
       };
 
       const drawOakhavenApartments = () => {
+        if (!isExtRectVisible(-12.5 * S, 26.0 * S, 6.5 * S, 8.0 * S)) return;
         const rx = Math.round(-11.6 * S), ry = Math.round(28.5 * S);
         const rw = Math.round(4.8 * S), rh = Math.round(3.2 * S);
         const cx = Math.round(-9.20 * S);
@@ -39916,6 +39976,7 @@
 
       // ── CORNER MARKET ON NW CORNER OF WILLOW WAY & N-S PAVED ROAD (Shaun's Corner Market) ──
       const drawWillowWayCornerStore = () => {
+        if (!isExtRectVisible(-6.5 * S, 22.0 * S, 6.5 * S, 7.0 * S)) return;
         const rx = Math.round(-5.5 * S);
         const ry = Math.round(23.9 * S);
         const rw = Math.round(4.2 * S); // -5.5..-1.3 (269px)
@@ -39988,10 +40049,8 @@
 
         if (shopImg) {
           // Warm golden-oak & sage-slate palette grade matching town architecture
-          ctx.save();
-          ctx.filter = 'sepia(0.18) hue-rotate(16deg) saturate(1.05) brightness(0.99)';
-          ctx.drawImage(shopImg, dx, dy, dw, dh);
-          ctx.restore();
+          const tintedCornerImg = this.getFilteredSprite(shopImg, 'sepia(0.18) hue-rotate(16deg) saturate(1.05) brightness(0.99)');
+          ctx.drawImage(tintedCornerImg, dx, dy, dw, dh);
         } else {
           // High-detail procedural timber & mossy-slate fallback while sprite decodes
           const fRoofH = Math.round(dh * 0.38);
@@ -40322,6 +40381,7 @@
       // Walkways with Organic Rounded Stepping Stones (no rigid grey box)
       const drawDrivewayPath = (px, py, pw, ph) => {
         const x = Math.round(px), y = Math.round(py), w = Math.round(pw), h = Math.round(ph);
+        if (!isExtRectVisible(x, y, w, h)) return;
         // Subtle worn dirt trail under stepping stones
         ctx.fillStyle = 'rgba(166, 122, 70, 0.65)';
         ctx.fillRect(x + 2, y, w - 4, h);
@@ -40359,6 +40419,7 @@
       drawDrivewayPath(-11.10 * S, 14.15 * S, 0.50 * S, road3Y - 14.15 * S + 4); // Caleb's Sunroom Cottage (doorX = -10.85)
       // ── OAKHAVEN CONVENTION CENTER ON WEST END OF WILLOW WAY (Craftsman Civic Hall Style) ──
       const drawWillowWayConventionCenter = () => {
+        if (!isExtRectVisible(-25.5 * S, 20.0 * S, 11.0 * S, 9.0 * S)) return;
         const rx = Math.round(-24.4 * S);
         const ry = Math.round(22.1 * S);
         const rw = Math.round(8.8 * S); // 563px wide
@@ -40658,6 +40719,7 @@
       // - Large Brick-Pillar & Iron Fenced North Playground beside the School
       // =========================================================================
       const drawWillowWaySchoolCampus = () => {
+        if (!isExtRectVisible(15.0 * S, 18.0 * S, 18.5 * S, 16.0 * S)) return;
         // 1. Extend Willow Way East into 1-Way Paved Drop-Off Loop (x: 15.70..22.70, y: 24.4..30.8)
         const connStartX = Math.round(15.60 * S);
         const loopLeftX = Math.round(18.0 * S);
@@ -41077,6 +41139,7 @@
       };
 
       const drawOakhavenCivicSafetyStations = () => {
+        if (!isExtRectVisible(-26.0 * S, 15.0 * S, 41.0 * S, 25.0 * S)) return;
         const tod = this.settings?.timeOfDay;
         const isLit = tod === 'afternoon' || tod === 'night';
         const glowMult = tod === 'night' ? 1.0 : 0.72;
@@ -41089,6 +41152,7 @@
           const dh = Math.round(dw * (fImg.height / fImg.width));
           const dx = Math.round(1.80 * S);
           const dy = Math.round(roadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(fImg, dx, dy, dw, dh);
@@ -41118,6 +41182,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 2. Oakhaven Police Station (East of Fire Department along Willow Way East: x = 7.4..12.4)
@@ -41127,6 +41192,7 @@
           const dh = Math.round(dw * (pImg.height / pImg.width));
           const dx = Math.round(7.40 * S);
           const dy = Math.round(roadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(pImg, dx, dy, dw, dh);
@@ -41159,6 +41225,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 3. Oakhaven Barber Shop (West end of new road one block north of Willow Way: x = -24.20..-19.20)
@@ -41169,6 +41236,7 @@
           const dx = Math.round(-24.20 * S);
           const barberRoadTopY = Math.round(20.08 * S);
           const dy = Math.round(barberRoadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(bImg, dx, dy, dw, dh);
@@ -41198,6 +41266,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 4. Oakhaven Apparel (East next to Barber Shop along road north of Willow Way: x = -18.50..-13.10)
@@ -41208,6 +41277,7 @@
           const dx = Math.round(-18.50 * S);
           const clothingRoadTopY = Math.round(20.08 * S);
           const dy = Math.round(clothingRoadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(cImg, dx, dy, dw, dh);
@@ -41236,6 +41306,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 4b. Oakhaven Arcade (East next to Oakhaven Apparel along West Road: x = -12.40..-7.00)
@@ -41246,6 +41317,7 @@
           const dx = Math.round(-12.40 * S);
           const arcadeRoadTopY = Math.round(20.08 * S);
           const dy = Math.round(arcadeRoadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(arcImg, dx, dy, dw, dh);
@@ -41275,6 +41347,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 5. Oakhaven Animal Hospital (North side of Willow Way between Convention Center & Corner Market: x = -13.15..-7.75)
@@ -41285,6 +41358,7 @@
           const dx = Math.round(-13.15 * S);
           const hospitalRoadTopY = Math.round(27.08 * S);
           const dy = Math.round(hospitalRoadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 80)) {
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(aImg, dx, dy, dw, dh);
@@ -41313,6 +41387,7 @@
             });
           }
           ctx.restore();
+          }
         }
 
         // 6. Oakhaven Card Grading (South of Fishmonger along South Paved Road: x = -23.80..-18.60, base y = 37.58)
@@ -41323,6 +41398,7 @@
           const dx = Math.round(-23.80 * S);
           const gradingRoadTopY = Math.round(37.58 * S);
           const dy = Math.round(gradingRoadTopY - dh + 2);
+          if (isExtRectVisible(dx - 40, dy - 40, dw + 80, dh + 120)) {
           ctx.fillStyle = this.flagstonePattern || '#988878';
           ctx.fillRect(dx - 4, gradingRoadTopY - 6, dw + 8, Math.round(southBlvdY - gradingRoadTopY + 8));
           drawDrivewayPath(-21.55 * S, gradingRoadTopY - 2, 0.70 * S, southBlvdY - gradingRoadTopY + 6);
@@ -41357,6 +41433,7 @@
             });
           }
           ctx.restore();
+          }
         }
       };
 
@@ -41371,7 +41448,7 @@
       // Organic Raised 3/4 Turf-Lip & Rounded Stone Curb Edges along Grass-to-Road Borders
       const drawStoneCurbH = (cx, cy, cw, side = 'bot') => {
         const x = Math.round(cx), y = Math.round(cy), w = Math.round(cw);
-        if (w <= 0) return;
+        if (w <= 0 || !isExtRectVisible(x, y - 8, w, 24)) return;
         const key = side === 'top' ? 'turf_edge_top' : 'turf_edge_bot';
         if (this.isImgReady(key)) {
           const img = this.owSprites[key];
@@ -41397,7 +41474,7 @@
       };
       const drawStoneCurbV = (cx, cy, ch, side = 'right') => {
         const x = Math.round(cx), y = Math.round(cy), h = Math.round(ch);
-        if (h <= 0) return;
+        if (h <= 0 || !isExtRectVisible(x - 8, y, 20, h)) return;
         const key = side === 'left' ? 'turf_edge_left' : 'turf_edge_right';
         if (this.isImgReady(key)) {
           const img = this.owSprites[key];
@@ -41545,6 +41622,7 @@
       // Chunky Pixel Wooden Picket Fences (Sprites/Overworld/fence.png)
       const drawWoodFence = (fx, fy, fw) => {
         const x = Math.round(fx), y = Math.round(fy), w = Math.round(fw);
+        if (!isExtRectVisible(x, y - 10, w, 30)) return;
         if (this.isImgReady('fence')) {
           const img = this.owSprites.fence;
           const fh = 24;
@@ -41928,6 +42006,7 @@
 
       const drawWoodFenceV = (fx, fy, fh) => {
         const x = Math.round(fx), y = Math.round(fy), h = Math.round(fh);
+        if (!isExtRectVisible(x - 6, y - 4, 16, h + 8)) return;
         ctx.fillStyle = 'rgba(14, 24, 10, 0.25)';
         ctx.fillRect(x + 3, y, 4, h);
         ctx.fillStyle = '#24160c';
@@ -41977,9 +42056,10 @@
           sidingCol, sidingLineCol, trimCol,
           doorMatCol, hasChimney = false, glowWindows = false
         } = cfg;
+        if (!isExtRectVisible(hx - 80, hy - 180, hw + 160, 4.5 * S + 200)) return;
 
         if (spriteKey && this.isImgReady(spriteKey)) {
-          const img = this.owSprites[spriteKey];
+          const img = this.getFilteredSprite(this.owSprites[spriteKey], spriteFilter);
           const dw = Math.round(hw + 14);
           const dh = Math.round(dw * (img.height / img.width));
           const dx = Math.round(hx - 7);
@@ -41988,10 +42068,7 @@
           ctx.beginPath();
           ctx.ellipse(dx + dw / 2, dy + dh - 8, Math.round(dw * 0.46), 11, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.save();
-          if (spriteFilter) ctx.filter = spriteFilter;
           ctx.drawImage(img, dx, dy, dw, dh);
-          ctx.restore();
           return;
         }
 
@@ -42437,6 +42514,7 @@
 
       // 4D. MIDDLE BLOCK TOWN GREEN / PARK PLAZA & 2-TIERED PIXEL FOUNTAIN
       const drawMiddleTownBlock = () => {
+        if (!isExtRectVisible(6.0 * S, 5.0 * S, 4.5 * S, 5.0 * S)) return;
         const bx = Math.round(6.95 * S);
         const by = Math.round(6.05 * S);
         const bw = Math.round(2.75 * S);
@@ -42712,6 +42790,7 @@
 
       // 5. LEO'S CARD SHOP (Middle-East Plot — Timber Roof, Hanging Banner & Glowing Display Windows)
       const drawMythosCardShop = () => {
+        if (!isExtRectVisible(10.5 * S, 4.5 * S, 5.8 * S, 5.5 * S)) return;
         const sx = Math.round(11.8 * S);
         const sy = Math.round(5.95 * S);
         const sw = Math.round(3.55 * S);
@@ -42956,6 +43035,7 @@
 
       // MAYOR DONALD'S 2-STORY CRAFTSMAN MANOR & LARGE ESTATE PLOT (195 South Connector Ave)
       const drawMayorMansion = () => {
+        if (!isExtRectVisible(-18.5 * S, 0.0 * S, 9.5 * S, 10.5 * S)) return;
         const ex1 = -17.5 * S;
         const ex2 = -10.0 * S;
         const ey1 = 1.25 * S;
@@ -43267,6 +43347,7 @@
         const fw = Math.round(hwTile * S);
         const fh = Math.round(fw * (img.naturalHeight / img.naturalWidth));
         const fBaseY = Math.round(baseYTile * S);
+        if (!isExtRectVisible(fx, fBaseY - fh, fw, fh + 16)) return;
         ctx.fillStyle = 'rgba(14, 24, 10, 0.26)';
         ctx.fillRect(fx + 10, fBaseY - 10, fw - 20, 16);
         this._extDepthProps.push({
@@ -43287,6 +43368,7 @@
 
       // DISTRICT 0: ROADSIDE FARMSTAND (layered so Hazel stands behind the front counter)
       const drawRoadsideFarmstand = () => {
+        if (!isExtRectVisible(16.0 * S, -9.0 * S, 7.5 * S, 7.0 * S)) return;
         if (!this.isImgReady('roadside_farmstand')) return;
         const img = this.owSprites['roadside_farmstand'];
         const hxTile = 17.10;
@@ -43338,6 +43420,7 @@
 
       // 6. READABLE ROADSIDE MAILBOXES ACROSS ALL 3 BLOCKS
       const drawMailbox = (mx, my, labelText, boxColor, isHighlighted) => {
+        if (!isExtRectVisible(mx - 100, my - 60, 200, 75)) return;
         ctx.fillStyle = 'rgba(0,0,0,0.35)';
         ctx.beginPath(); ctx.ellipse(mx, my + 2.5, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -43429,6 +43512,7 @@
 
       // 7. DIRECTIONAL SIGNPOSTS (Sprites/Overworld/signpost.png)
       const drawSignpost = (sgX, sgY) => {
+        if (!isExtRectVisible(sgX - 30, sgY - 40, 60, 50)) return;
         if (this.isImgReady('signpost')) {
           const img = this.owSprites.signpost;
           const sh = 34;
@@ -43458,6 +43542,7 @@
       // Street Name Sign next to the Roundabout naming the East-to-West Paved Road
       const drawStreetNameSign = (sx, sy, label) => {
         const x = Math.round(sx), y = Math.round(sy);
+        if (!isExtRectVisible(x - 100, y - 45, 200, 55)) return;
         ctx.fillStyle = 'rgba(18, 12, 8, 0.35)';
         ctx.beginPath();
         ctx.ellipse(x, y + 3, 10, 4, 0, 0, Math.PI * 2);
@@ -43537,6 +43622,7 @@
       // 9. Lush High-Detail Illustrated Trees & Shrubs framing the Full 3-Block Neighborhood
       const drawLushBushCluster = (bx, by, r, isAutumn = false) => {
         const x = Math.round(bx), y = Math.round(by);
+        if (!isExtRectVisible(x - 90, y - 130, 180, 175)) return;
         const isTree = r >= 20;
         const tKey = isTree
           ? (isAutumn ? (r <= 21 ? 'tree_autumn_small' : 'tree_autumn') : 'tree_green')
@@ -43640,6 +43726,7 @@
 
       // Boxwood Hedges and Flower Beds outlining Courtyard
       const drawHedge = (hx, hy, hw, hh) => {
+        if (!isExtRectVisible(hx, hy, hw, hh)) return;
         ctx.fillStyle = '#14532d';
         ctx.beginPath();
         ctx.roundRect(hx, hy, hw, hh, 5);
@@ -43658,6 +43745,7 @@
 
       // Flower bed dots
       const drawFlowers = (fx, fy, count, palette) => {
+        if (!isExtRectVisible(fx - 16, fy - 14, 32, 28)) return;
         for (let i = 0; i < count; i++) {
           const col = palette[i % palette.length];
           const ox = ((i * 7) % 24) - 12;
@@ -43696,6 +43784,7 @@
 
       // 4 Ornate Victorian Street Lamps at Plaza Corners
       const drawVictorianLamp = (lx, ly) => {
+        if (!isExtRectVisible(lx - 48, ly - 75, 96, 85)) return;
         // Warm ambient light glow
         const lampGlow = ctx.createRadialGradient(lx, ly - 26, 4, lx, ly - 26, 42);
         lampGlow.addColorStop(0, 'rgba(254, 240, 138, 0.40)');
@@ -44031,6 +44120,7 @@
       // 3 PICNIC TABLES IN THE COURTYARD
       // -----------------------------------------------------------------------
       const drawPicnicTableBase = (tx, ty) => {
+        if (!isExtRectVisible(tx - 50, ty - 40, 100, 80)) return;
         // Wooden top & bottom benches
         const tw = 80;
         const th = 38;
@@ -44320,6 +44410,70 @@
       }
     }
 
+    getFilteredSprite(img, filterStr) {
+      if (!filterStr || !img || !img.complete || img.naturalWidth === 0) return img;
+      if (!this._filteredSpriteCache) this._filteredSpriteCache = new Map();
+      const key = `${img.src}|${filterStr}`;
+      let cached = this._filteredSpriteCache.get(key);
+      if (!cached) {
+        cached = document.createElement('canvas');
+        cached.width = img.naturalWidth;
+        cached.height = img.naturalHeight;
+        const octx = cached.getContext('2d');
+        if (octx) {
+          octx.filter = filterStr;
+          octx.drawImage(img, 0, 0);
+        }
+        this._filteredSpriteCache.set(key, cached);
+      }
+      return cached;
+    }
+
+    getNightLightStamps() {
+      if (this._nightLightStamps) return this._nightLightStamps;
+      const makeRadialStamp = (radius, layers) => {
+        const size = radius * 2;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const sctx = c.getContext('2d');
+        if (sctx) {
+          if (layers.length > 1) sctx.globalCompositeOperation = 'lighter';
+          for (const layer of layers) {
+            const g = sctx.createRadialGradient(radius, radius, layer.r0, radius, radius, layer.r1);
+            for (const [stop, color] of layer.stops) {
+              g.addColorStop(stop, color);
+            }
+            sctx.fillStyle = g;
+            sctx.beginPath();
+            sctx.arc(radius, radius, layer.r1, 0, Math.PI * 2);
+            sctx.fill();
+          }
+        }
+        return c;
+      };
+
+      this._nightLightStamps = {
+        pillarCut: makeRadialStamp(200, [{
+          r0: 4, r1: 200,
+          stops: [[0, 'rgba(0, 0, 0, 0.95)'], [0.45, 'rgba(0, 0, 0, 0.68)'], [0.78, 'rgba(0, 0, 0, 0.24)'], [1, 'rgba(0, 0, 0, 0)']]
+        }]),
+        pathCut: makeRadialStamp(120, [{
+          r0: 3, r1: 120,
+          stops: [[0, 'rgba(0, 0, 0, 0.58)'], [0.5, 'rgba(0, 0, 0, 0.34)'], [1, 'rgba(0, 0, 0, 0)']]
+        }]),
+        pillarGlow: makeRadialStamp(165, [
+          { r0: 4, r1: 165, stops: [[0, 'rgba(255, 212, 120, 0.28)'], [0.5, 'rgba(251, 172, 58, 0.11)'], [1, 'rgba(251, 172, 58, 0)']] },
+          { r0: 2, r1: 38, stops: [[0, 'rgba(255, 246, 188, 0.65)'], [0.5, 'rgba(254, 206, 94, 0.26)'], [1, 'rgba(254, 206, 94, 0)']] }
+        ]),
+        pathGlow: makeRadialStamp(95, [
+          { r0: 4, r1: 95, stops: [[0, 'rgba(255, 210, 128, 0.14)'], [0.55, 'rgba(251, 180, 74, 0.06)'], [1, 'rgba(251, 180, 74, 0)']] },
+          { r0: 1, r1: 20, stops: [[0, 'rgba(255, 244, 186, 0.38)'], [0.5, 'rgba(252, 198, 92, 0.15)'], [1, 'rgba(252, 198, 92, 0)']] }
+        ])
+      };
+      return this._nightLightStamps;
+    }
+
     drawShaderPass() {
       const ctx = this.ctx;
       const S = this.TILE;
@@ -44364,36 +44518,21 @@
             lctx.scale(zoom, zoom);
             lctx.translate(-Math.round(camX), -Math.round(camY));
             lctx.globalCompositeOperation = 'destination-out';
+            lctx.globalAlpha = Math.min(1, nightStrength);
+            const stamps = this.getNightLightStamps();
             const pillars = this.getRuralOptionDPillars();
-            const cutRadius = 200;
             for (let i = 0; i < pillars.length; i++) {
               const lx = pillars[i].x * S;
               const ly = pillars[i].y * S - 36;
               if (lx < viewMinX || lx > viewMaxX || ly < viewMinY || ly > viewMaxY) continue;
-              const cutGrad = lctx.createRadialGradient(lx, ly, 4, lx, ly, cutRadius);
-              cutGrad.addColorStop(0, `rgba(0, 0, 0, ${(0.95 * nightStrength).toFixed(3)})`);
-              cutGrad.addColorStop(0.45, `rgba(0, 0, 0, ${(0.68 * nightStrength).toFixed(3)})`);
-              cutGrad.addColorStop(0.78, `rgba(0, 0, 0, ${(0.24 * nightStrength).toFixed(3)})`);
-              cutGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              lctx.fillStyle = cutGrad;
-              lctx.beginPath();
-              lctx.arc(lx, ly, cutRadius, 0, Math.PI * 2);
-              lctx.fill();
+              lctx.drawImage(stamps.pillarCut, lx - 200, ly - 200);
             }
             const pathLights = this.getMeadowbrookPathLights();
-            const pathCutRadius = 120;
             for (let i = 0; i < pathLights.length; i++) {
               const lx = pathLights[i].x * S;
               const ly = pathLights[i].y * S - 18;
               if (lx < viewMinX || lx > viewMaxX || ly < viewMinY || ly > viewMaxY) continue;
-              const pathCut = lctx.createRadialGradient(lx, ly, 3, lx, ly, pathCutRadius);
-              pathCut.addColorStop(0, `rgba(0, 0, 0, ${(0.58 * nightStrength).toFixed(3)})`);
-              pathCut.addColorStop(0.5, `rgba(0, 0, 0, ${(0.34 * nightStrength).toFixed(3)})`);
-              pathCut.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              lctx.fillStyle = pathCut;
-              lctx.beginPath();
-              lctx.arc(lx, ly, pathCutRadius, 0, Math.PI * 2);
-              lctx.fill();
+              lctx.drawImage(stamps.pathCut, lx - 120, ly - 120);
             }
             lctx.restore();
             ctx.drawImage(nCanvas, 0, 0);
@@ -44416,30 +44555,15 @@
         ctx.save();
         ctx.scale(zoom, zoom);
         ctx.translate(-Math.round(camX), -Math.round(camY));
+        const stamps = this.getNightLightStamps();
         const pillars = this.getRuralOptionDPillars();
         for (let i = 0; i < pillars.length; i++) {
           const lx = pillars[i].x * S;
           const ly = pillars[i].y * S - 36;
           if (lx < viewMinX || lx > viewMaxX || ly < viewMinY || ly > viewMaxY) continue;
           const flick = 0.94 + 0.06 * Math.sin(this.tick * 0.07 + i * 1.7);
-
-          const groundWash = ctx.createRadialGradient(lx, ly, 4, lx, ly, 165);
-          groundWash.addColorStop(0, `rgba(255, 212, 120, ${(0.28 * nightStrength * flick).toFixed(3)})`);
-          groundWash.addColorStop(0.5, `rgba(251, 172, 58, ${(0.11 * nightStrength * flick).toFixed(3)})`);
-          groundWash.addColorStop(1, 'rgba(251, 172, 58, 0)');
-          ctx.fillStyle = groundWash;
-          ctx.beginPath();
-          ctx.arc(lx, ly, 165, 0, Math.PI * 2);
-          ctx.fill();
-
-          const bulbHalo = ctx.createRadialGradient(lx, ly, 2, lx, ly, 38);
-          bulbHalo.addColorStop(0, `rgba(255, 246, 188, ${(0.65 * nightStrength * flick).toFixed(3)})`);
-          bulbHalo.addColorStop(0.5, `rgba(254, 206, 94, ${(0.26 * nightStrength * flick).toFixed(3)})`);
-          bulbHalo.addColorStop(1, 'rgba(254, 206, 94, 0)');
-          ctx.fillStyle = bulbHalo;
-          ctx.beginPath();
-          ctx.arc(lx, ly, 38, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha = Math.min(1, nightStrength * flick);
+          ctx.drawImage(stamps.pillarGlow, lx - 165, ly - 165);
         }
         const pathLights = this.getMeadowbrookPathLights();
         const pathNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -44448,24 +44572,8 @@
           const ly = pathLights[i].y * S - 18;
           if (lx < viewMinX || lx > viewMaxX || ly < viewMinY || ly > viewMaxY) continue;
           const pFlick = 0.94 + 0.06 * Math.sin(pathNow * 0.0028 + i * 1.9);
-
-          const pathWash = ctx.createRadialGradient(lx, ly, 4, lx, ly, 95);
-          pathWash.addColorStop(0, `rgba(255, 210, 128, ${(0.14 * nightStrength * pFlick).toFixed(3)})`);
-          pathWash.addColorStop(0.55, `rgba(251, 180, 74, ${(0.06 * nightStrength * pFlick).toFixed(3)})`);
-          pathWash.addColorStop(1, 'rgba(251, 180, 74, 0)');
-          ctx.fillStyle = pathWash;
-          ctx.beginPath();
-          ctx.arc(lx, ly, 95, 0, Math.PI * 2);
-          ctx.fill();
-
-          const pathCore = ctx.createRadialGradient(lx, ly, 1, lx, ly, 20);
-          pathCore.addColorStop(0, `rgba(255, 244, 186, ${(0.38 * nightStrength * pFlick).toFixed(3)})`);
-          pathCore.addColorStop(0.5, `rgba(252, 198, 92, ${(0.15 * nightStrength * pFlick).toFixed(3)})`);
-          pathCore.addColorStop(1, 'rgba(252, 198, 92, 0)');
-          ctx.fillStyle = pathCore;
-          ctx.beginPath();
-          ctx.arc(lx, ly, 20, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha = Math.min(1, nightStrength * pFlick);
+          ctx.drawImage(stamps.pathGlow, lx - 95, ly - 95);
         }
         ctx.restore();
       } else if (this.currentArea === 'interior' || this.currentArea === 'friend_interior' || this.currentArea === 'card_shop_interior') {
@@ -44756,19 +44864,22 @@
       return active;
     }
 
-    syncCanvasViewport() {
+    syncCanvasViewport(force = false) {
       if (!this.canvas) return;
+      const isMobile = this.isMobileViewport();
+      if (!force && !this._viewportDirty && !isMobile) return;
       const baseW = this.COLS * this.TILE;
       const baseH = this.ROWS * this.TILE;
       let targetW = baseW;
       let targetH = baseH;
 
-      if (this.isMobileViewport()) {
+      if (isMobile) {
         this._lastStageW = 0;
         this._lastStageH = 0;
       } else {
         const rect = this.canvas.getBoundingClientRect();
         if (rect.width < 100 || rect.height < 100) return;
+        this._viewportDirty = false;
         const rw = Math.round(rect.width);
         const rh = Math.round(rect.height);
         if (rw === this._lastStageW && rh === this._lastStageH) return;
@@ -45038,19 +45149,52 @@
       }
     }
 
-    loop() {
-      requestAnimationFrame(() => this.loop());
-      this.tick++;
-      try {
-        this.update();
-      } catch (err) {
-        console.error('Overworld update error:', err);
+    loop(now = 0) {
+      requestAnimationFrame((t) => this.loop(t));
+      const creatorEl = this._creatorModalEl || (this._creatorModalEl = document.getElementById('creator-modal'));
+      const creatorOpen = Boolean(creatorEl && !creatorEl.classList.contains('hidden'));
+      if (!this.active && !creatorOpen) {
+        this._lastLoopTime = 0;
+        this._frameAccum = 0;
+        return;
       }
+
+      const STEP_MS = 1000 / 60;
+      const curNow = now || performance.now();
+      if (!this._lastLoopTime) {
+        this._lastLoopTime = curNow;
+        this._frameAccum = STEP_MS;
+      } else {
+        const dt = curNow - this._lastLoopTime;
+        this._lastLoopTime = curNow;
+        if (dt >= 15.0 && dt <= 18.5) {
+          this._frameAccum = STEP_MS;
+        } else {
+          this._frameAccum = Math.min(this._frameAccum + Math.min(dt, STEP_MS * 3), STEP_MS * 3);
+        }
+      }
+
+      let steps = 0;
+      while (this._frameAccum >= STEP_MS && steps < 3) {
+        this._frameAccum -= STEP_MS;
+        this.tick++;
+        steps++;
+        if (this.active) {
+          try {
+            this.update();
+          } catch (err) {
+            console.error('Overworld update error:', err);
+          }
+        }
+      }
+
       try {
         if (this.active) {
           this.render();
         }
-        this.renderCreatorPreview();
+        if (creatorOpen) {
+          this.renderCreatorPreview();
+        }
       } catch (err) {
         console.error('Overworld render error:', err);
       }

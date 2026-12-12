@@ -366,6 +366,10 @@
           <select id="sim-deck-1"></select>
         </div>
         <div class="field">
+          <label for="sim-cmd-1">Team 1 Commander</label>
+          <select id="sim-cmd-1"></select>
+        </div>
+        <div class="field">
           <label for="sim-pass-1">Team 1 Passing Technique</label>
           <select id="sim-pass-1">
             <option value="standard">⚖️ Standard AI (Concede -16 / Tempo +14)</option>
@@ -384,6 +388,10 @@
         <div class="field">
           <label for="sim-deck-2">Team 2 Deck</label>
           <select id="sim-deck-2"></select>
+        </div>
+        <div class="field">
+          <label for="sim-cmd-2">Team 2 Commander</label>
+          <select id="sim-cmd-2"></select>
         </div>
         <div class="field">
           <label for="sim-pass-2">Team 2 Passing Technique</label>
@@ -418,6 +426,10 @@
       </div>
 
       <div style="margin-top:12px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; font-size:13px;">
+        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--gold-light);">
+          <input type="checkbox" id="sim-include-specials" checked style="width:auto; accent-color:var(--gold);">
+          <span>🔮 Include Spells &amp; Traps (<strong>1 Spell + 1 Trap</strong> per deck)</span>
+        </label>
         <label style="display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--gold-light);">
           <input type="checkbox" id="sim-summoning-sickness" style="width:auto; accent-color:var(--gold);">
           <span>🧪 Test Rule: <strong>Summoning Sickness</strong> (units cannot attack on the turn played)</span>
@@ -536,6 +548,11 @@
 
       <section class="breakdowns-grid">
         <div class="card-panel">
+          <h2 class="section-title">👑 Commander Win Rate &amp; KO Victories</h2>
+          <div id="commander-breakdown"></div>
+          <div id="commander-ko-summary" class="subtitle" style="margin-top:8px;"></div>
+        </div>
+        <div class="card-panel">
           <h2 class="section-title">🏷️ Role / Faction Win Rate (When Played)</h2>
           <div id="role-breakdown"></div>
         </div>
@@ -590,8 +607,8 @@
   <script>
     window.MYTHOS_HEADLESS_SIM = true;
   </script>
-  <script src="js/gwent_cards.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/simulator.js"></script>
+  <script src="js/gwent_cards.js?v=3.03"></script>
+  <script src="js/game.js?v=3.17"></script>
+  <script src="js/simulator.js?v=1.1"></script>
 </body>
 </html>

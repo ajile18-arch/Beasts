@@ -12052,6 +12052,133 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
   box-shadow: 0 0 0 2.5px #fbbf24, 0 8px 20px rgba(245, 158, 11, 0.55) !important;
 }
 
+.gwent-player-hand.mulligan-hand-out .gwent-card {
+  transform: translateY(-64px) scale(1.04);
+  z-index: 22;
+}
+
+.gwent-player-hand.mulligan-hand-out .gwent-card:hover {
+  transform: translateY(-72px) scale(1.08);
+  z-index: 28;
+}
+
+.gwent-player-hand .gwent-card.mulligan-in-center {
+  opacity: 0.14;
+  pointer-events: none;
+  transform: translateY(-20px) scale(0.92) !important;
+  filter: grayscale(0.75);
+  border-style: dashed;
+}
+
+@keyframes mulliganHandRetreat {
+  0% {
+    transform: translateY(-64px) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gwent-player-hand.mulligan-retreating .gwent-card {
+  animation: mulliganHandRetreat 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gwent-mulligan-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.68) 0%, rgba(10, 8, 6, 0.42) 70%, transparent 100%);
+  pointer-events: none;
+}
+
+.gwent-mulligan-stage.hidden {
+  display: none !important;
+}
+
+.mulligan-stage-banner {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #fbbf24;
+  color: #fde68a;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+}
+
+.gwent-mulligan-stage.is-revealing .mulligan-stage-banner {
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(69, 26, 3, 0.96));
+  border-color: #fde047;
+  color: #fffbeb;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+}
+
+.mulligan-stage-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  pointer-events: auto;
+}
+
+@keyframes mulliganFlyToCenter {
+  0% {
+    opacity: 0.35;
+    transform: translateY(150px) scale(0.68);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mulliganRevealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) rotateY(70deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotateY(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotateY(0deg);
+  }
+}
+
+.mulligan-stage-card {
+  width: 112px;
+  height: 156px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2.5px #fbbf24, 0 14px 32px rgba(0, 0, 0, 0.8), 0 0 24px rgba(245, 158, 11, 0.48) !important;
+  animation: mulliganFlyToCenter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+
+.mulligan-stage-card:hover {
+  transform: translateY(-6px) scale(1.04);
+}
+
+.mulligan-stage-card.is-new-card {
+  cursor: default;
+  box-shadow: 0 0 0 3px #fde047, 0 16px 36px rgba(0, 0, 0, 0.85), 0 0 32px rgba(56, 189, 248, 0.65) !important;
+  animation: mulliganRevealPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gwent-mulligan-stage.is-returning .mulligan-stage-card {
+  transform: translateY(170px) scale(0.66) !important;
+  opacity: 0.12 !important;
+}
+
 .gwent-battlefield {
   position: relative;
   flex: 1;
@@ -12085,6 +12212,7 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
 }
 
 .gwent-row {
+  position: relative;
   flex: 1;
   min-height: 62px;
   display: flex;
@@ -12095,6 +12223,146 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
   border-radius: 8px;
   padding: 4px 8px;
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.gwent-row.row-ice-storm {
+  border-color: #7dd3fc;
+  box-shadow: 0 0 0 2px rgba(186, 230, 253, 0.35), 0 0 18px rgba(56, 189, 248, 0.5);
+}
+
+.gwent-row-ice-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+  background: none;
+}
+
+.gwent-row-ice-badge {
+  position: absolute;
+  top: -9px;
+  right: 14px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(12, 74, 110, 0.96), rgba(2, 132, 199, 0.96));
+  border: 1px solid #bae6fd;
+  color: #f0f9ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.55);
+}
+
+.ice-shard-corner {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85));
+}
+
+.ice-shard-corner svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ice-shard-corner.row {
+  width: 34px;
+  height: 34px;
+}
+
+.ice-shard-corner.row.tl { top: -6px; left: -6px; }
+.ice-shard-corner.row.tr { top: -6px; right: -6px; transform: scaleX(-1); }
+.ice-shard-corner.row.bl { bottom: -6px; left: -6px; transform: scaleY(-1); }
+.ice-shard-corner.row.br { bottom: -6px; right: -6px; transform: scale(-1, -1); }
+
+.ice-shard-corner.card {
+  width: 20px;
+  height: 20px;
+}
+
+.ice-shard-corner.card.tl { top: -6px; left: -6px; }
+.ice-shard-corner.card.tr { top: -6px; right: -6px; transform: scaleX(-1); }
+.ice-shard-corner.card.bl { bottom: -6px; left: -6px; transform: scaleY(-1); }
+.ice-shard-corner.card.br { bottom: -6px; right: -6px; transform: scale(-1, -1); }
+
+/* Smoke Screen Ranged Row Fog Effect */
+@keyframes smokeDriftA {
+  0%, 100% { transform: translateX(-4%) translateY(0px) scale(1); opacity: 0.72; }
+  50% { transform: translateX(6%) translateY(-3px) scale(1.06); opacity: 0.92; }
+}
+
+@keyframes smokeDriftB {
+  0%, 100% { transform: translateX(5%) translateY(2px) scale(1.04); opacity: 0.65; }
+  50% { transform: translateX(-5%) translateY(-2px) scale(0.98); opacity: 0.88; }
+}
+
+.gwent-row.row-smoke-screen {
+  border-color: rgba(148, 163, 184, 0.9);
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.45), rgba(15, 23, 42, 0.8));
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.32), 0 0 20px rgba(100, 116, 139, 0.55), inset 0 0 26px rgba(203, 213, 225, 0.16);
+}
+
+.gwent-row-smoke-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+.gwent-row-smoke-overlay .smoke-plume {
+  position: absolute;
+  inset: -6px -4px;
+  border-radius: 12px;
+  pointer-events: none;
+  filter: blur(8px);
+}
+
+.gwent-row-smoke-overlay .smoke-plume.p1 {
+  background:
+    radial-gradient(ellipse 36% 65% at 14% 25%, rgba(203, 213, 225, 0.34), transparent 72%),
+    radial-gradient(ellipse 32% 60% at 86% 78%, rgba(148, 163, 184, 0.34), transparent 72%);
+  animation: smokeDriftA 5.5s ease-in-out infinite;
+}
+
+.gwent-row-smoke-overlay .smoke-plume.p2 {
+  background:
+    radial-gradient(ellipse 40% 55% at 48% 12%, rgba(148, 163, 184, 0.28), transparent 70%),
+    radial-gradient(ellipse 38% 55% at 54% 92%, rgba(226, 232, 240, 0.25), transparent 70%);
+  animation: smokeDriftB 7s ease-in-out infinite;
+}
+
+.gwent-row-smoke-overlay .smoke-plume.p3 {
+  background:
+    linear-gradient(90deg, rgba(15, 23, 42, 0.42) 0%, transparent 16%, transparent 84%, rgba(15, 23, 42, 0.42) 100%),
+    linear-gradient(180deg, rgba(203, 213, 225, 0.2) 0%, transparent 26%, transparent 74%, rgba(148, 163, 184, 0.24) 100%);
+}
+
+.gwent-row-smoke-badge {
+  position: absolute;
+  top: -9px;
+  right: 14px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(71, 85, 105, 0.96));
+  border: 1px solid #cbd5e1;
+  color: #f1f5f9;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 2px 10px rgba(100, 116, 139, 0.6);
+  z-index: 6;
+}
+
+.gwent-card.is-smoked {
+  border-color: #94a3b8 !important;
+  box-shadow: 0 0 0 2px rgba(203, 213, 225, 0.48), 0 0 14px rgba(148, 163, 184, 0.72);
 }
 
 .gwent-row.valid-drop {
@@ -12830,6 +13098,106 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
   100% { opacity: 0; transform: translate(-50%, -54%) scale(0.97); }
 }
 
+@keyframes autoRevealPop {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(0.94); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.01); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.gwent-auto-reveal-banner {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(470px, 92%);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 13, 11, 0.96), rgba(26, 20, 15, 0.96));
+  border: 1.5px solid #f59e0b;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.88), 0 0 22px rgba(245, 158, 11, 0.38);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  animation: autoRevealPop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gwent-auto-reveal-banner.team-1 {
+  border-color: #fbbf24;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.88), 0 0 22px rgba(251, 191, 36, 0.42);
+}
+
+.gwent-auto-reveal-banner.team-2 {
+  border-color: #818cf8;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.88), 0 0 22px rgba(129, 140, 248, 0.42);
+}
+
+.auto-reveal-card-img {
+  width: 68px;
+  height: 94px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+  flex-shrink: 0;
+}
+
+.auto-reveal-card-fallback {
+  width: 68px;
+  height: 94px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  background: linear-gradient(160deg, #1f1914, #0d0a08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  flex-shrink: 0;
+}
+
+.auto-reveal-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.auto-reveal-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #fbbf24;
+}
+
+.gwent-auto-reveal-banner.team-2 .auto-reveal-badge {
+  color: #a5b4fc;
+}
+
+.auto-reveal-name {
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fef3c7;
+  line-height: 1.15;
+}
+
+.auto-reveal-summary {
+  font-size: 12px;
+  font-weight: 700;
+  color: #bae6fd;
+  line-height: 1.3;
+}
+
+.auto-reveal-desc {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
 .gwent-end-turn-btn.auto-ending,
 .gwent-hud-end-turn-btn.auto-ending {
   background: linear-gradient(135deg, #d97706, #f59e0b) !important;
@@ -13421,18 +13789,23 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
 }
 
 .gwent-card.is-frozen {
-  box-shadow: 0 0 16px rgba(125, 211, 252, 0.85), inset 0 0 14px rgba(186, 230, 253, 0.45);
+  overflow: visible;
+  border-color: #7dd3fc !important;
+  box-shadow: 0 0 0 2px rgba(186, 230, 253, 0.65), 0 0 14px rgba(56, 189, 248, 0.88);
+}
+
+.gwent-card.is-frozen .gwent-card-art,
+.gwent-card.is-frozen::before,
+.gwent-card.is-frozen .card-defect-svg {
+  border-radius: 7px;
 }
 
 .gwent-card-ice-overlay {
   position: absolute;
-  inset: -4px;
-  background-image: url('../Sprites/Effects/ice_border_overlay.png');
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+  inset: 0;
   pointer-events: none;
-  z-index: 5;
-  filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.85));
+  overflow: visible;
+  z-index: 6;
 }
 
 .gwent-card-shield-badge {
@@ -14215,7 +14588,7 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
 .gwent-side {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -14228,6 +14601,7 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
 }
 
 .gwent-side-score-circle {
+  align-self: center;
   width: 48px;
   height: 48px;
   flex-shrink: 0;
@@ -14265,6 +14639,364 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
     height: 38px;
     font-size: 16px;
   }
+}
+
+/* Commander Slot & Shared Face-Down Spell/Trap Slot (Right Wing, Card-Sized & Row-Aligned) */
+.gwent-side-command-wing {
+  width: clamp(92px, 12vh, 120px);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gwent-cmd-slot,
+.gwent-st-slot {
+  position: relative;
+  flex: 1;
+  min-height: 62px;
+  border-radius: 9px;
+  padding: 5px 6px;
+  background: linear-gradient(180deg, rgba(24, 20, 18, 0.94), rgba(12, 10, 9, 0.97));
+  border: 1.5px solid #5c4328;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(254, 243, 199, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  user-select: none;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gwent-cmd-slot.is-empty,
+.gwent-st-slot.is-empty {
+  border-style: dashed;
+  border-color: rgba(180, 138, 76, 0.48);
+  background: rgba(15, 12, 9, 0.72);
+  justify-content: center;
+  align-items: center;
+}
+
+.slot-empty-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.slot-empty-icon {
+  font-size: 20px;
+  opacity: 0.72;
+}
+
+.slot-empty-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #cbd5e1;
+  line-height: 1.15;
+}
+
+.slot-card-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+}
+
+@keyframes slotActiveGlowGold {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 0 14px rgba(251, 191, 36, 0.7); }
+  50% { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.98), 0 0 24px rgba(251, 191, 36, 0.95); }
+}
+
+@keyframes slotActiveGlowCyan {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.72), 0 0 14px rgba(56, 189, 248, 0.68); }
+  50% { box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.98), 0 0 22px rgba(56, 189, 248, 0.92); }
+}
+
+.gwent-cmd-slot.is-active-glow,
+.gwent-cmd-slot.is-ready,
+.gwent-cmd-slot.can-deploy,
+.gwent-st-slot.is-castable,
+.gwent-st-slot.can-set {
+  cursor: pointer;
+  border-style: solid;
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.8), 0 0 18px rgba(251, 191, 36, 0.78);
+  animation: slotActiveGlowGold 1.9s infinite ease-in-out;
+}
+
+.gwent-cmd-slot.is-active-glow:hover,
+.gwent-cmd-slot.is-ready:hover,
+.gwent-cmd-slot.can-deploy:hover,
+.gwent-st-slot.is-castable:hover,
+.gwent-st-slot.can-set:hover {
+  transform: translateY(-2px);
+}
+
+.gwent-cmd-slot.is-targeting,
+.gwent-st-slot.is-targeting {
+  border-color: #38bdf8;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
+}
+
+.gwent-cmd-slot.is-spent:not(.attack-target) {
+  filter: grayscale(0.75) brightness(0.45) contrast(0.9);
+  opacity: 0.72;
+  border-color: #475569;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  animation: none;
+  transition: filter 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+}
+
+.gwent-cmd-slot.is-spent:not(.attack-target):hover {
+  filter: grayscale(0.35) brightness(0.78);
+  opacity: 0.92;
+  transform: translateY(-2px) scale(1.01);
+}
+
+.cmd-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #fbbf24;
+  text-transform: uppercase;
+}
+
+.cmd-slot-cd {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  font-size: 7.5px;
+}
+
+.cmd-slot-hp {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+  font-size: 8.5px;
+  font-weight: 900;
+}
+
+.cmd-slot-hp.damaged {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: rgba(248, 113, 113, 0.7);
+  color: #fecaca;
+}
+
+.gwent-cmd-slot.is-exposed {
+  border-color: rgba(248, 113, 113, 0.75);
+}
+
+.gwent-cmd-slot.is-exposed .cmd-slot-cd {
+  background: rgba(220, 38, 38, 0.3);
+  color: #fecaca;
+}
+
+.gwent-cmd-slot.attack-target {
+  cursor: pointer;
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.85), inset 0 0 12px rgba(239, 68, 68, 0.24) !important;
+  transform: scale(1.03);
+}
+
+.cmd-slot-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.cmd-slot-name,
+.st-slot-name {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fef3c7;
+  line-height: 1.15;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cmd-slot-sub,
+.st-slot-sub {
+  font-size: 8.5px;
+  color: #cbd5e1;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.gwent-cmd-slot.has-art {
+  padding: 0;
+  cursor: pointer;
+}
+
+.cmd-slot-art-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.cmd-slot-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  pointer-events: none;
+}
+
+.gwent-cmd-slot.has-art .cmd-slot-top {
+  position: relative;
+  z-index: 4;
+  padding: 4px 5px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72), transparent);
+}
+
+.gwent-cmd-slot.has-art .cmd-slot-footer {
+  position: relative;
+  z-index: 4;
+  padding: 4px 5px 5px;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.88) 40%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.gwent-st-slot.has-card {
+  padding: 0;
+  border-style: solid;
+  border-color: rgba(129, 140, 248, 0.65);
+}
+
+.gwent-st-slot.has-card.is-armed {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.8), 0 0 18px rgba(56, 189, 248, 0.78);
+  animation: slotActiveGlowCyan 1.9s infinite ease-in-out;
+}
+
+.gwent-st-slot.has-card.is-armed .st-slot-card-back {
+  opacity: 0.92;
+}
+
+.gwent-st-slot.has-card.is-castable {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(251, 191, 36, 0.85);
+  animation: slotActiveGlowGold 1.9s infinite ease-in-out;
+}
+
+.st-slot-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.st-slot-overlay {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.85));
+}
+
+.st-slot-badge {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #fde68a;
+  text-align: center;
+}
+
+.gwent-st-slot.can-set,
+.gwent-cmd-slot.can-deploy {
+  background: linear-gradient(160deg, rgba(120, 53, 15, 0.9), rgba(45, 24, 12, 0.95));
+}
+
+/* Commander, Spell & Trap Hand Cards */
+.gwent-card.card-type-commander {
+  background: linear-gradient(165deg, #78350f 0%, #2d180d 100%) !important;
+  border-color: #fde047 !important;
+}
+
+.gwent-card.card-type-spell {
+  background: linear-gradient(165deg, #1e1b4b 0%, #0f172a 100%) !important;
+  border-color: #38bdf8 !important;
+}
+
+.gwent-card.card-type-trap {
+  background: linear-gradient(165deg, #3b0764 0%, #1e1b4b 100%) !important;
+  border-color: #c084fc !important;
+}
+
+.st-hand-card-inner {
+  position: absolute;
+  inset: 0 0 18px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  text-align: center;
+}
+
+.st-hand-pill {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  color: #fef08a;
+}
+
+.st-hand-icon {
+  font-size: 26px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+}
+
+.st-hand-hint {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.gwent-card.ability-target-glow {
+  box-shadow: 0 0 0 2.5px #38bdf8, 0 0 20px rgba(56, 189, 248, 0.85) !important;
+  cursor: pointer !important;
+  transform: translateY(-3px);
+}
+
+.gwent-card.adjacent-splash-preview {
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 0 2.5px rgba(248, 113, 113, 0.95), 0 0 22px rgba(239, 68, 68, 0.9) !important;
+  transform: translateY(-5px) scale(1.04);
 }
 
 /* ==========================================================================

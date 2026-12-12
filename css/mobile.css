@@ -299,7 +299,7 @@ select {
     min-height: 0 !important;
     width: 100% !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: row !important;
     align-items: stretch !important;
   }
 
@@ -319,10 +319,23 @@ select {
     flex: 1 1 0 !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    width: 100% !important;
+    width: auto !important;
     display: flex !important;
     flex-direction: column !important;
     gap: 4px !important;
+  }
+
+  .gwent-side-command-wing {
+    width: 72px !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+
+  .gwent-cmd-slot,
+  .gwent-st-slot {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    padding: 3px 4px !important;
   }
 
   .gwent-row {
@@ -533,8 +546,30 @@ select {
     transform: translateY(-7px) scale(1.04) !important;
   }
 
-  .gwent-player-hand .gwent-card.mulligan-selected {
+  .gwent-player-hand .gwent-card.mulligan-selected,
+  .gwent-player-hand.mulligan-hand-out .gwent-card {
     transform: translateY(-7px) scale(1.04) !important;
+    z-index: 22 !important;
+  }
+
+  .gwent-player-hand .gwent-card.mulligan-in-center {
+    opacity: 0.14 !important;
+    pointer-events: none !important;
+    transform: translateY(0) scale(0.9) !important;
+  }
+
+  @keyframes mulliganHandRetreatMobPortrait {
+    0% { transform: translateY(-7px) scale(1.04); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  .gwent-player-hand.mulligan-retreating .gwent-card {
+    animation: mulliganHandRetreatMobPortrait 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  }
+
+  .gwent-mulligan-stage .mulligan-stage-card {
+    width: 92px !important;
+    height: 128px !important;
   }
 
   /* Full-size readable Card Info Pill at the bottom (never covers placeable board rows) */
@@ -674,6 +709,17 @@ select {
     gap: 3px !important;
   }
 
+  .gwent-side-command-wing {
+    width: 76px !important;
+    gap: 3px !important;
+  }
+
+  .gwent-cmd-slot,
+  .gwent-st-slot {
+    min-height: 0 !important;
+    padding: 2px 4px !important;
+  }
+
   .gwent-row {
     width: 100% !important;
     box-sizing: border-box !important;
@@ -752,8 +798,24 @@ select {
   }
 
   .gwent-player-hand .gwent-card:hover,
-  .gwent-player-hand .gwent-card.selected {
+  .gwent-player-hand .gwent-card.selected,
+  .gwent-player-hand.mulligan-hand-out .gwent-card {
     transform: translateY(-36px) scale(1.06) !important;
+    z-index: 22 !important;
+  }
+
+  @keyframes mulliganHandRetreatMobLand {
+    0% { transform: translateY(-36px) scale(1.06); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  .gwent-player-hand.mulligan-retreating .gwent-card {
+    animation: mulliganHandRetreatMobLand 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  }
+
+  .gwent-mulligan-stage .mulligan-stage-card {
+    width: 82px !important;
+    height: 114px !important;
   }
 
   .gwent-ability-popup {

@@ -24,13 +24,17 @@
   const ROW_ICONS = {
     melee: '⚔️',
     ranged: '🏹',
-    agile: '🦅'
+    agile: '🦅',
+    spell_trap: '🔮',
+    commander: '👑'
   };
 
   const ROW_LABELS = {
     melee: 'Melee',
     ranged: 'Ranged',
-    agile: 'Agile'
+    agile: 'Agile',
+    spell_trap: 'Spell / Trap',
+    commander: 'Commander'
   };
 
   /** Deploy an eligible Goblin Army card from hand onto the board and resolve its ability. */
@@ -88,6 +92,12 @@
       `${title}! ${sourceName} also plays ${bonusCard.name} (${bonusCard.power}) to ${ROW_LABELS[bonusRow] || bonusRow}!`,
       logType
     );
+    game.showTriggeredCardReveal?.(bonusCard, {
+      badge: '⚡ BONUS PLAY',
+      team,
+      summary: `${sourceName} automatically deployed ${bonusCard.name} to ${ROW_LABELS[bonusRow] || bonusRow}!`,
+      durationMs: 3200
+    });
     game.state._suppressExtraGoblinPlay = true;
     try {
       game.resolveCardAbility(team, bonusCard, bonusRow, bonusPreMyScore, bonusPreOppScore, bonusAlliesBefore);
@@ -1491,7 +1501,9 @@
           game.promptEnemyTargetChoice({
             team,
             logType,
+            sourceCard: card,
             sourceName: card.name,
+            adjacentSplash: true,
             title: '🐻 Lazy Swipe — Choose Center Target',
             subtitle: 'Select an enemy card to deal 1 damage to it and the cards immediately to its left and right (up to 3 adjoining cards):',
             skipLog: '🐻 Zorbo yawned and skipped Lazy Swipe.',
@@ -1513,6 +1525,24 @@
         }
         return 2 + 0.5 + bestCluster;
       }
+    },
+    hydra_head_token: {
+      id: 'hydra_head_token',
+      name: 'Hydra Head',
+      role: 'Serpent God',
+      element: 'water',
+      stars: 1,
+      rarity: 'bronze',
+      border: 'bronze',
+      row: 'melee',
+      basePower: 1,
+      armor: 0,
+      isToken: true,
+      cardImg: 'Cards/Hydra_Card.jpg',
+      abilityTitle: 'Regrown Head',
+      abilityDesc: 'Summoned by Hydra\'s Sever & Regrow. Protects your row and Commander.',
+      passiveTitle: 'Token',
+      passiveDesc: 'Regenerated serpent head.'
     }
   };
 
@@ -1991,8 +2021,296 @@
     return est;
   }
 
+  const COMMANDERS = {
+    cmd_hydra: {
+      id: 'cmd_hydra',
+      name: 'Hydra',
+      icon: '🐍',
+      role: 'Serpent God',
+      element: 'water',
+      basePower: 15,
+      armor: 0,
+      cardImg: 'Cards/Hydra_Card.jpg',
+      traditionalCardImg: 'Cards/Hydra_Traditional.jpg',
+      frameImg: 'Cards/Hydra_Frame.png',
+      passiveTitle: 'Sever & Regrow',
+      passiveDesc: 'Once per round, when an allied unit is destroyed, summon 2 Hydra Head tokens (1 Power / 0 Armor) onto your board.',
+      activeTitle: 'Sever & Regrow',
+      activeDesc: 'Triggers automatically once per round when an allied unit is destroyed.',
+      cooldown: 'round',
+      targetMode: 'passive_death_summon'
+    },
+    cmd_king_asamoah: {
+      id: 'cmd_king_asamoah',
+      name: 'King Asamoah',
+      icon: '🦍',
+      role: 'Primal God',
+      element: 'earth',
+      basePower: 15,
+      armor: 0,
+      cardImg: 'Cards/King_Asamoah_Card.jpg',
+      traditionalCardImg: 'Cards/King_Asamoah_Traditional.jpg',
+      frameImg: 'Cards/King_Asamoah_Frame.png',
+      passiveTitle: 'Royal Intercept',
+      passiveDesc: 'Once per round, when an allied unit would be destroyed, King Asamoah takes half the damage (min 1) instead and grants the saved ally +1 Armor.',
+      activeTitle: 'Royal Intercept',
+      activeDesc: 'Triggers automatically once per round when an allied unit would be destroyed.',
+      cooldown: 'round',
+      targetMode: 'passive_intercept'
+    },
+    cmd_warden_oakhaven: {
+      id: 'cmd_warden_oakhaven',
+      name: 'Warden of Oakhaven',
+      icon: '🛡️',
+      element: 'earth',
+      basePower: 14,
+      passiveTitle: 'Stalwart Vanguard',
+      passiveDesc: 'The first unit you deploy each round gains +2 Armor.',
+      activeTitle: 'Aegis Command',
+      activeDesc: 'Once per round, grant Shield to an allied unit.',
+      cooldown: 'round',
+      targetMode: 'ally'
+    },
+    cmd_alpha_packmaster: {
+      id: 'cmd_alpha_packmaster',
+      name: 'Alpha Packmaster',
+      icon: '🐺',
+      element: 'earth',
+      basePower: 12,
+      passiveTitle: 'Kindred Bond',
+      passiveDesc: 'Deploying a unit onto a row with a same-faction ally gives both +1 Power & +1 Armor.',
+      activeTitle: 'Pack Rally',
+      activeDesc: 'Once per match, give all allies of your largest faction +2 Armor.',
+      cooldown: 'match',
+      targetMode: 'instant'
+    },
+    cmd_tidecaller_sovereign: {
+      id: 'cmd_tidecaller_sovereign',
+      name: 'Tidecaller Sovereign',
+      icon: '🌊',
+      element: 'water',
+      basePower: 13,
+      passiveTitle: 'Tidal Bulwark',
+      passiveDesc: 'Allied Ranged units enter the battlefield with +2 Armor.',
+      activeTitle: 'Riptide Stasis',
+      activeDesc: 'Once per round, Freeze an enemy unit for 1 turn.',
+      cooldown: 'round',
+      targetMode: 'enemy'
+    },
+    cmd_ironclad_artificer: {
+      id: 'cmd_ironclad_artificer',
+      name: 'Ironclad Artificer',
+      icon: '⚙️',
+      element: 'metal',
+      basePower: 15,
+      passiveTitle: 'Reactive Plating',
+      passiveDesc: 'Whenever an ally\'s Shield shatters, it gains +2 Armor & +1 Power.',
+      activeTitle: 'Forge Plate',
+      activeDesc: 'Once per round, grant +3 Armor to an allied unit.',
+      cooldown: 'round',
+      targetMode: 'ally'
+    }
+  };
+
+  const SPELL_TRAP_CARDS = {
+    spell_smoke_screen: {
+      id: 'spell_smoke_screen',
+      name: 'Smoke Screen',
+      cardType: 'spell',
+      icon: '🌫️',
+      element: 'air',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      targetMode: 'instant',
+      cardImg: 'Cards/Smoke_Screen_Card.jpg',
+      traditionalCardImg: 'Cards/Smoke_Screen_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Smoke Screen',
+      abilityDesc: 'Blanket the enemy Ranged row in dense fog for 2 turns. No card in that row can attack.',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    spell_ice_storm: {
+      id: 'spell_ice_storm',
+      name: 'Ice Storm',
+      cardType: 'spell',
+      icon: '❄️',
+      element: 'water',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      targetMode: 'instant',
+      cardImg: 'Cards/Ice_Storm_Card.jpg',
+      traditionalCardImg: 'Cards/Ice_Storm_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Ice Storm',
+      abilityDesc: 'Immobilize the enemy Melee row for 2 turns. No card in that row can attack.',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    spell_aegis_ward: {
+      id: 'spell_aegis_ward',
+      name: 'Aegis Ward',
+      cardType: 'spell',
+      icon: '🛡️',
+      element: 'metal',
+      stars: 2,
+      rarity: 'silver',
+      row: 'spell_trap',
+      targetMode: 'ally',
+      abilityTitle: 'Protective Ward',
+      abilityDesc: 'Set face-down. Once armed, cast to grant an ally Shield and +2 Armor.',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    spell_faction_rally: {
+      id: 'spell_faction_rally',
+      name: 'Faction Rally',
+      cardType: 'spell',
+      icon: '📯',
+      element: 'fire',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      targetMode: 'instant',
+      abilityTitle: 'Banner Call',
+      abilityDesc: 'Set face-down. Once armed, give all allies in your strongest row +1 Power & +2 Armor (+1 extra Power if 2+ share a faction).',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    spell_frostbound_stasis: {
+      id: 'spell_frostbound_stasis',
+      name: 'Frostbound Stasis',
+      cardType: 'spell',
+      icon: '❄️',
+      element: 'water',
+      stars: 2,
+      rarity: 'silver',
+      row: 'spell_trap',
+      targetMode: 'enemy',
+      abilityTitle: 'Glacial Lock',
+      abilityDesc: 'Set face-down. Once armed, Freeze an enemy unit for 1 turn and give your lowest-armor ally +2 Armor.',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    spell_soul_recall: {
+      id: 'spell_soul_recall',
+      name: 'Soul Recall',
+      cardType: 'spell',
+      icon: '✨',
+      element: 'air',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      targetMode: 'instant',
+      abilityTitle: 'Second Wind',
+      abilityDesc: 'Set face-down. Once armed, return your strongest fallen unit from the Graveyard to your hand (gains +2 Armor when replayed).',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
+    trap_bombs_away: {
+      id: 'trap_bombs_away',
+      name: 'Bombs Away',
+      cardType: 'trap',
+      trigger: 'on_enemy_pass',
+      icon: '💣',
+      element: 'fire',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      cardImg: 'Cards/Bombs_Away_Card.jpg',
+      traditionalCardImg: 'Cards/Bombs_Away_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Bombs Away',
+      abilityDesc: 'When the enemy passes the round, deal 2 damage to all enemy units in the Melee row.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Arms on end of turn. Detonates automatically when the opponent passes the round.'
+    },
+    trap_survive_another_day: {
+      id: 'trap_survive_another_day',
+      name: 'Survive Another Day',
+      cardType: 'trap',
+      trigger: 'on_enemy_attack',
+      icon: '🌿',
+      element: 'plant',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      cardImg: 'Cards/Survive_Another_Day_Card.jpg',
+      traditionalCardImg: 'Cards/Survive_Another_Day_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Survive Another Day',
+      abilityDesc: 'When an allied unit would take lethal damage, cancel the attack and return it to your hand with +2 Power and +2 Armor.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Arms on end of turn. Triggers automatically when an enemy attack would destroy an ally.'
+    },
+    trap_mirror_aegis: {
+      id: 'trap_mirror_aegis',
+      name: 'Mirror Aegis',
+      cardType: 'trap',
+      trigger: 'on_enemy_attack',
+      icon: '🪞',
+      element: 'metal',
+      stars: 2,
+      rarity: 'silver',
+      row: 'spell_trap',
+      abilityTitle: 'Ambush Barrier',
+      abilityDesc: 'Hidden Trap: Arms on end of turn. When an enemy attacks an ally, grant that ally Shield and +2 Armor before damage lands.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Stays hidden until an enemy attacks your unit.'
+    },
+    trap_bramble_snare: {
+      id: 'trap_bramble_snare',
+      name: 'Bramble Snare',
+      cardType: 'trap',
+      trigger: 'on_enemy_attack',
+      icon: '🌿',
+      element: 'plant',
+      stars: 2,
+      rarity: 'silver',
+      row: 'spell_trap',
+      abilityTitle: 'Entangling Roots',
+      abilityDesc: 'Hidden Trap: Arms on end of turn. When an enemy attacks, halve incoming damage (min 1) and Freeze the attacker for 1 turn.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Stays hidden until an enemy attacks your unit.'
+    },
+    trap_thorns_ambush: {
+      id: 'trap_thorns_ambush',
+      name: 'Thorns Ambush',
+      cardType: 'trap',
+      trigger: 'on_enemy_attack',
+      icon: '⚡',
+      element: 'fire',
+      stars: 2,
+      rarity: 'bronze',
+      row: 'spell_trap',
+      abilityTitle: 'Counter Strike',
+      abilityDesc: 'Hidden Trap: Arms on end of turn. When an enemy attacks, deal 3 damage to the attacker before combat and give the defender +1 Armor.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Stays hidden until an enemy attacks your unit.'
+    },
+    trap_dampening_rune: {
+      id: 'trap_dampening_rune',
+      name: 'Dampening Rune',
+      cardType: 'trap',
+      trigger: 'on_enemy_deploy',
+      icon: '🔮',
+      element: 'water',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      abilityTitle: 'Sanctuary Ward',
+      abilityDesc: 'Hidden Trap: Arms on end of turn. When the opponent deploys a unit, give all your board units +1 Armor and reduce that enemy\'s Power by 2 (min 1).',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Stays hidden until the opponent deploys a unit.'
+    }
+  };
+
   window.MythosGwentCards = {
     CARDS,
+    COMMANDERS,
+    SPELL_TRAP_CARDS,
     DECK_RECIPES,
     ROW_ICONS,
     ROW_LABELS,
@@ -2007,7 +2325,13 @@
       }
     },
     getCard(id) {
-      return CARDS[id] || null;
+      return CARDS[id] || SPELL_TRAP_CARDS[id] || COMMANDERS[id] || null;
+    },
+    getCommander(id) {
+      return COMMANDERS[id] || COMMANDERS.cmd_warden_oakhaven;
+    },
+    getSpellTrapCard(id) {
+      return SPELL_TRAP_CARDS[id] || null;
     },
     getDeckRecipe(deckId = 'standard') {
       return [...(DECK_RECIPES[deckId] || DECK_RECIPES.standard)];

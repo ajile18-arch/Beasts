@@ -3,6 +3,8 @@
 
   const CardReg = window.MythosGwentCards;
   const CARDS = CardReg.CARDS;
+  const COMMANDERS = CardReg.COMMANDERS || {};
+  const SPELL_TRAPS = CardReg.SPELL_TRAP_CARDS || {};
   const simGame = new window.BeastsGame({ headless: true, gameMode: 'sim' });
 
   const NPC_LABELS = {
@@ -25,9 +27,17 @@
     shaun: 'Shaun (Vampire)'
   };
 
-  const ROLES = Array.from(new Set(Object.values(CARDS).filter(c => !c.isToken).map(c => c.role))).sort();
-  const ELEMENTS = Array.from(new Set(Object.values(CARDS).filter(c => !c.isToken).map(c => c.element))).sort();
-  const CARD_LIST = Object.values(CARDS).filter(c => !c.isToken && !c.isAnimatedSpecial).sort((a, b) => a.stars - b.stars || a.name.localeCompare(b.name));
+  const UNIT_LIST = Object.values(CARDS).filter(c => !c.isToken && !c.isAnimatedSpecial).sort((a, b) => a.stars - b.stars || a.name.localeCompare(b.name));
+  const SPELL_TRAP_LIST = Object.values(SPELL_TRAPS).map(st => ({
+    ...st,
+    role: st.cardType === 'spell' ? 'Spell' : 'Trap',
+    basePower: 0,
+    armor: 0
+  }));
+  const CARD_LIST = [...UNIT_LIST, ...SPELL_TRAP_LIST].sort((a, b) => a.stars - b.stars || a.name.localeCompare(b.name));
+  const COMMANDER_LIST = Object.values(COMMANDERS);
+  const ROLES = Array.from(new Set(CARD_LIST.map(c => c.role))).sort();
+  const ELEMENTS = Array.from(new Set(CARD_LIST.map(c => c.element))).sort();
 
   let isRunning = false;
   let cancelRequested = false;
@@ -115,6 +125,11 @@
     const starStats = {};
     [1, 2, 3, 4, 5].forEach(s => { starStats[s] = { name: `${s}★`, stars: s, played: 0, wins: 0 }; });
 
+    const commanderStats = {};
+    COMMANDER_LIST.forEach(cmd => {
+      commanderStats[cmd.id] = { id: cmd.id, name: `${cmd.icon || '👑'} ${cmd.name}`, played: 0, wins: 0 };
+    });
+
     return {
       totalGames,
       completedGames: 0,
@@ -126,9 +141,11 @@
       secondMoverWins: 0,
       sweeps20: 0,
       threeRounders: 0,
+      commanderKoWins: 0,
       totalRounds: 0,
       roundScoreSums: { 1: { s1: 0, s2: 0, count: 0 }, 2: { s1: 0, s2: 0, count: 0 }, 3: { s1: 0, s2: 0, count: 0 } },
       cardStats,
+      commanderStats,
       roleStats,
       elementStats,
       starStats,
@@ -202,6 +219,16 @@
 
     if (res.roundsPlayed <= 2) stats.sweeps20++;
     else stats.threeRounders++;
+    if (res.commanderKoWin) stats.commanderKoWins++;
+
+    if (res.p1CommanderId && stats.commanderStats[res.p1CommanderId]) {
+      stats.commanderStats[res.p1CommanderId].played++;
+      if (res.winner === 1) stats.commanderStats[res.p1CommanderId].wins++;
+    }
+    if (res.p2CommanderId && stats.commanderStats[res.p2CommanderId]) {
+      stats.commanderStats[res.p2CommanderId].played++;
+      if (res.winner === 2) stats.commanderStats[res.p2CommanderId].wins++;
+    }
 
     stats.totalRounds += res.roundsPlayed;
     res.roundScores.forEach(rs => {
@@ -495,6 +522,11 @@
     document.getElementById('kpi-scores').textContent = r1.count ? `${((r1.s1 + r1.s2) / (2 * r1.count)).toFixed(1)}` : '—';
     document.getElementById('kpi-scores-sub').textContent = avgScoreStr || 'Avg score per side';
 
+    renderBreakdownBars('commander-breakdown', Object.values(stats.commanderStats || {}));
+    const cmdKoEl = document.getElementById('commander-ko-summary');
+    if (cmdKoEl) {
+      cmdKoEl.textContent = `Commander Defeat KOs: ${stats.commanderKoWins || 0} / ${n} matches (${fmtPct(stats.commanderKoWins || 0, n)})`;
+    }
     renderBreakdownBars('role-breakdown', Object.values(stats.roleStats));
     renderBreakdownBars('element-breakdown', Object.values(stats.elementStats));
     renderBreakdownBars('star-breakdown', Object.values(stats.starStats), true);
@@ -784,7 +816,7 @@
         ...ROLES.map(r => `<option value="role:${r}">${r} Focus</option>`),
         `</optgroup>`,
         `<optgroup label="Single Card Focus (Max Copies + Random)">`,
-        ...CARD_LIST.map(c => `<option value="card:${c.id}">${c.name} (${c.stars}★)</option>`),
+        ...UNIT_LIST.map(c => `<option value="card:${c.id}">${c.name} (${c.stars}★)</option>`),
         `</optgroup>`
       ].join('');
       sel.innerHTML = html;
@@ -793,6 +825,19 @@
 
     fillDeckSelect('sim-deck-1', 'random');
     fillDeckSelect('sim-deck-2', 'random');
+
+    const fillCmdSelect = (selId, defaultVal = 'random') => {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      sel.innerHTML = [
+        `<option value="random">👑 Random Commander</option>`,
+        `<option value="none">🚫 None (Classic No-Commander)</option>`,
+        ...COMMANDER_LIST.map(cmd => `<option value="${cmd.id}">${cmd.icon || '👑'} ${cmd.name} (${cmd.basePower} HP • ${cmd.passiveTitle})</option>`)
+      ].join('');
+      sel.value = defaultVal;
+    };
+    fillCmdSelect('sim-cmd-1', 'random');
+    fillCmdSelect('sim-cmd-2', 'random');
 
     const roleSel = document.getElementById('filter-role');
     if (roleSel) {
@@ -810,6 +855,9 @@
     const totalGames = Math.max(1, Math.min(10000, parseInt(countInput?.value || '200', 10) || 200));
     const d1Val = document.getElementById('sim-deck-1')?.value || 'random';
     const d2Val = document.getElementById('sim-deck-2')?.value || 'random';
+    const c1Val = document.getElementById('sim-cmd-1')?.value || 'random';
+    const c2Val = document.getElementById('sim-cmd-2')?.value || 'random';
+    const includeSpecials = document.getElementById('sim-include-specials')?.checked ?? true;
     const p1Pass = document.getElementById('sim-pass-1')?.value || 'standard';
     const p2Pass = document.getElementById('sim-pass-2')?.value || 'standard';
     const summoningSickness = Boolean(document.getElementById('sim-summoning-sickness')?.checked);
@@ -817,8 +865,9 @@
 
     const deck1Template = resolveDeckOption(d1Val);
     const deck2Template = resolveDeckOption(d2Val);
-    const p1Label = `${formatOptionLabel(d1Val)} [${p1Pass}]`;
-    const p2Label = `${formatOptionLabel(d2Val)} [${p2Pass}]`;
+    const cmdTag = (cid) => (!cid || cid === 'random') ? 'RandCmd' : (cid === 'none' ? 'NoCmd' : (COMMANDERS[cid]?.name || cid));
+    const p1Label = `${formatOptionLabel(d1Val)} • ${cmdTag(c1Val)} [${p1Pass}]`;
+    const p2Label = `${formatOptionLabel(d2Val)} • ${cmdTag(c2Val)} [${p2Pass}]`;
 
     isRunning = true;
     cancelRequested = false;
@@ -853,7 +902,10 @@
           passProfile1: p1Pass,
           passProfile2: p2Pass,
           summoningSickness,
-          prevLoserDraw3
+          prevLoserDraw3,
+          commander1: c1Val,
+          commander2: c2Val,
+          includeSpecials
         });
         recordMatch(stats, res);
       }
@@ -964,13 +1016,13 @@
 
     // Expose programmatic API for headless CLI/automation runs
     window.MythosSimulator = {
-      runSync(totalGames = 200, deck1Opt = 'random', deck2Opt = 'random', pass1 = 'standard', pass2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7) {
+      runSync(totalGames = 200, deck1Opt = 'random', deck2Opt = 'random', pass1 = 'standard', pass2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7, commander1 = 'random', commander2 = 'random', includeSpecials = true) {
         const d1 = resolveDeckOption(deck1Opt);
         const d2 = resolveDeckOption(deck2Opt);
         const stats = createEmptyStats(totalGames, `${formatOptionLabel(deck1Opt)} [${pass1}]`, `${formatOptionLabel(deck2Opt)} [${pass2}]`);
         const t0 = performance.now();
         for (let i = 0; i < totalGames; i++) {
-          const res = simGame.simulateMatch({ deck1: d1, deck2: d2, passProfile1: pass1, passProfile2: pass2, summoningSickness, prevLoserDraw3, r3DrawCount, fillHandTo5, bothDraw3, starterMode, startHandSize });
+          const res = simGame.simulateMatch({ deck1: d1, deck2: d2, passProfile1: pass1, passProfile2: pass2, summoningSickness, prevLoserDraw3, r3DrawCount, fillHandTo5, bothDraw3, starterMode, startHandSize, commander1, commander2, includeSpecials });
           recordMatch(stats, res);
         }
         stats.elapsedMs = performance.now() - t0;
@@ -984,6 +1036,9 @@
     if (autoCount > 0) {
       const d1 = params.get('d1') || 'random';
       const d2 = params.get('d2') || 'random';
+      const c1 = params.get('c1') || 'random';
+      const c2 = params.get('c2') || 'random';
+      const incSpec = params.has('specials') ? (params.get('specials') !== '0' && params.get('specials') !== 'false') : true;
       const p1 = params.get('p1') || 'standard';
       const p2 = params.get('p2') || 'standard';
       const ss = params.get('ss') === '1' || params.get('ss') === 'true';
@@ -1006,8 +1061,14 @@
       if (ps2) ps2.value = p2;
       if (ssEl) ssEl.checked = ss;
       if (pl3El) pl3El.checked = pl3;
+      const c1El = document.getElementById('sim-cmd-1');
+      const c2El = document.getElementById('sim-cmd-2');
+      const spEl = document.getElementById('sim-include-specials');
+      if (c1El) c1El.value = c1;
+      if (c2El) c2El.value = c2;
+      if (spEl) spEl.checked = incSpec;
       if (cIn) cIn.value = String(autoCount);
-      window.MythosSimulator.runSync(autoCount, d1, d2, p1, p2, ss, pl3, Number.isNaN(r3d) ? 2 : r3d, fill5, draw3, starter, Number.isNaN(startHand) ? 7 : startHand);
+      window.MythosSimulator.runSync(autoCount, d1, d2, p1, p2, ss, pl3, Number.isNaN(r3d) ? 2 : r3d, fill5, draw3, starter, Number.isNaN(startHand) ? 7 : startHand, c1, c2, incSpec);
     }
   });
 })();

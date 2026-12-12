@@ -451,14 +451,15 @@
     pendingRedrawTimer = setTimeout(() => {
       pendingRedrawTimer = null;
       composedCache.clear();
-      if (window.mythosOverworld) {
-        if (typeof window.mythosOverworld.renderCreatorPreview === 'function') {
-          window.mythosOverworld.renderCreatorPreview();
+      const ow = window.mythosOverworld || window.game?.overworld;
+      if (ow) {
+        if (typeof ow.renderCreatorPreview === 'function') {
+          ow.renderCreatorPreview();
         }
-        if (typeof window.mythosOverworld.refreshIntroScreen === 'function') {
+        if (typeof ow.refreshIntroScreen === 'function') {
           const introModal = document.getElementById('intro-modal');
           if (introModal && !introModal.classList.contains('hidden')) {
-            window.mythosOverworld.refreshIntroScreen();
+            ow.refreshIntroScreen();
           }
         }
       }
@@ -516,7 +517,7 @@
       img.src = `Sprites/Characters/${id}.png?v=${CUSTOM_SPRITE_VER}`;
       customSpriteBank.set(id, entry);
     }
-    return (entry.loaded && entry.img.naturalWidth > 0) ? entry.img : null;
+    return ((entry.loaded || entry.img.complete) && !entry.failed && entry.img.naturalWidth > 0) ? entry.img : null;
   }
   const CUSTOM_SPRITE_IDS = [
     'player_hero_d',
@@ -540,7 +541,34 @@
     'fh1_martha_d', 'fh1_harlan_d', 'fh2_eleanor_d', 'fh2_arthur_d', 'arcade_zeke_d',
     'pier_finn_d', 'farmstand_hazel_d', 'fishmonger_marina_d', 'grader_mike_d', 'barn_kid_toby_d', 'barn_kid_daisy_d', 'barn_kid_owen_d', 'barn_kid_poppy_d'
   ];
-  for (const id of CUSTOM_SPRITE_IDS) getCustomSpriteImage(id);
+  function scheduleBackgroundCustomSpritePreload() {
+    let idx = 0;
+    const BATCH_SIZE = 4;
+    const pumpBatch = () => {
+      let loadedInBatch = 0;
+      while (idx < CUSTOM_SPRITE_IDS.length && loadedInBatch < BATCH_SIZE) {
+        const id = CUSTOM_SPRITE_IDS[idx++];
+        if (!customSpriteBank.has(id)) {
+          getCustomSpriteImage(id);
+          loadedInBatch++;
+        }
+      }
+      if (idx < CUSTOM_SPRITE_IDS.length) {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(pumpBatch, { timeout: 250 });
+        } else {
+          setTimeout(pumpBatch, 100);
+        }
+      }
+    };
+    const startPump = () => setTimeout(pumpBatch, 250);
+    if (document.readyState === 'complete') {
+      startPump();
+    } else {
+      window.addEventListener('load', startPump, { once: true });
+    }
+  }
+  scheduleBackgroundCustomSpritePreload();
 
   function isArchReady(arch) {
     const set = spriteBank[arch];

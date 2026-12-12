@@ -754,6 +754,126 @@
       };
     }
 
+    createSpellTrapInstance(cardId, uid = null, condition = null) {
+      const tmpl = CardReg.getSpellTrapCard?.(cardId);
+      if (!tmpl) return null;
+      const CG = window.MythosCardGrading;
+      const hydratedCond = condition
+        ? (CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(condition) : condition)
+        : (CG?.rollCondition ? CG.rollCondition() : null);
+      return {
+        uid: uid || `${tmpl.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: tmpl.id,
+        name: tmpl.name,
+        cardType: tmpl.cardType,
+        trigger: tmpl.trigger || null,
+        targetMode: tmpl.targetMode || 'instant',
+        icon: tmpl.icon || (tmpl.cardType === 'spell' ? '✨' : '⚡'),
+        role: tmpl.cardType === 'spell' ? 'Spell' : 'Trap',
+        element: tmpl.element || 'metal',
+        stars: tmpl.stars || 2,
+        rarity: tmpl.rarity || 'silver',
+        border: tmpl.rarity || 'silver',
+        row: 'spell_trap',
+        basePower: 0,
+        power: 0,
+        armor: 0,
+        cardImg: tmpl.cardImg || 'Cards/Mythos_Card_Back.png',
+        traditionalCardImg: tmpl.traditionalCardImg || null,
+        frameImg: tmpl.frameImg || null,
+        condition: hydratedCond,
+        abilityTitle: tmpl.abilityTitle,
+        abilityDesc: tmpl.abilityDesc,
+        passiveTitle: tmpl.passiveTitle,
+        passiveDesc: tmpl.passiveDesc
+      };
+    }
+
+    getCommanderCondition(cmdId, isPlayer1 = true) {
+      const CG = window.MythosCardGrading;
+      if (!CG) return null;
+      if (!isPlayer1 || !cmdId) {
+        return CG.rollCondition ? CG.rollCondition() : null;
+      }
+      let store = {};
+      try {
+        const raw = localStorage.getItem('mythos_commander_conditions_v1');
+        if (raw) store = JSON.parse(raw) || {};
+      } catch (_) {
+        store = {};
+      }
+      if (this.overworld?.commanderConditions && typeof this.overworld.commanderConditions === 'object') {
+        store = { ...store, ...this.overworld.commanderConditions };
+      }
+      let cond = store[cmdId] || null;
+      if (!cond) {
+        cond = CG.rollCondition ? CG.rollCondition() : CG.ensureHydratedCondition({});
+      } else if (CG.ensureHydratedCondition) {
+        cond = CG.ensureHydratedCondition(cond);
+      }
+      this.saveCommanderCondition(cmdId, cond);
+      return cond;
+    }
+
+    saveCommanderCondition(cmdId, condition) {
+      if (!cmdId || !condition) return;
+      const hydrated = window.MythosCardGrading?.ensureHydratedCondition
+        ? window.MythosCardGrading.ensureHydratedCondition(condition)
+        : condition;
+      let store = {};
+      try {
+        const raw = localStorage.getItem('mythos_commander_conditions_v1');
+        if (raw) store = JSON.parse(raw) || {};
+      } catch (_) {
+        store = {};
+      }
+      store[cmdId] = hydrated;
+      try {
+        localStorage.setItem('mythos_commander_conditions_v1', JSON.stringify(store));
+      } catch (_) {}
+      if (this.overworld) {
+        if (!this.overworld.commanderConditions || typeof this.overworld.commanderConditions !== 'object') {
+          this.overworld.commanderConditions = {};
+        }
+        this.overworld.commanderConditions[cmdId] = hydrated;
+      }
+    }
+
+    createCommanderInstance(cmdId, uid = null, condition = null) {
+      const cmd = CardReg.getCommander?.(cmdId);
+      if (!cmd) return null;
+      const hp = cmd.basePower || 12;
+      const CG = window.MythosCardGrading;
+      const hydratedCond = condition
+        ? (CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(condition) : condition)
+        : (CG?.rollCondition ? CG.rollCondition() : null);
+      return {
+        uid: uid || `${cmd.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: cmd.id,
+        name: cmd.name,
+        cardType: 'commander',
+        icon: cmd.icon || '👑',
+        role: cmd.role || 'Commander',
+        element: cmd.element || 'earth',
+        stars: 4,
+        rarity: 'gold',
+        border: 'decorative-gold',
+        row: 'commander',
+        basePower: hp,
+        power: hp,
+        armor: cmd.armor || 0,
+        shield: false,
+        cardImg: cmd.cardImg || 'Cards/Mythos_Card_Back.png',
+        traditionalCardImg: cmd.traditionalCardImg || null,
+        frameImg: cmd.frameImg || null,
+        condition: hydratedCond,
+        abilityTitle: cmd.activeTitle,
+        abilityDesc: cmd.activeDesc,
+        passiveTitle: cmd.passiveTitle,
+        passiveDesc: cmd.passiveDesc
+      };
+    }
+
     getBinderCardEntries() {
       const entries = [];
       (this.overworld?.binderSlots || []).forEach(slot => {
@@ -806,6 +926,47 @@
       this._firstBattleRewardChecked = false;
       this._barnClubRewardChecked = false;
 
+      // Set Commanders before the duel begins & ensure each Quick Duel deck contains 1 Spell + 1 Trap card
+      const allCmds = Object.values(CardReg.COMMANDERS || {});
+      const pickOne = (arr) => arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : null;
+      const p1CmdDef = !isTutorial ? (CardReg.COMMANDERS?.[this._selectedCommanderId] || CardReg.COMMANDERS?.cmd_hydra || allCmds[0] || null) : null;
+      const p2CmdDef = !isTutorial
+        ? (p1CmdDef?.id === 'cmd_hydra'
+          ? (CardReg.COMMANDERS?.cmd_king_asamoah || pickOne(allCmds))
+          : (p1CmdDef?.id === 'cmd_king_asamoah'
+            ? (CardReg.COMMANDERS?.cmd_hydra || pickOne(allCmds))
+            : pickOne(allCmds)))
+        : null;
+      const p1CmdCard = p1CmdDef ? this.createCommanderInstance(p1CmdDef.id, `p1_cmd_${Date.now()}`, this.getCommanderCondition(p1CmdDef.id, true)) : null;
+      const p2CmdCard = p2CmdDef ? this.createCommanderInstance(p2CmdDef.id, `p2_cmd_${Date.now()}`, this.getCommanderCondition(p2CmdDef.id, false)) : null;
+
+      if (!isTutorial) {
+        const allST = Object.values(CardReg.SPELL_TRAP_CARDS || {});
+        const spellPool = allST.filter(c => c.cardType === 'spell');
+        const trapPool = allST.filter(c => c.cardType === 'trap');
+
+        const seedDeckSpecials = (deck, tag) => {
+          const isP1 = tag === 'p1';
+          const spell = (isP1 ? spellPool.find(c => c.id === 'spell_smoke_screen') : null) || pickOne(spellPool);
+          const trap = (isP1 ? trapPool.find(c => c.id === 'trap_bombs_away') : null) || pickOne(trapPool);
+          const extras = [
+            spell ? this.createSpellTrapInstance(spell.id, `${tag}_sp_${Date.now()}`, this.getCommanderCondition(spell.id, isP1)) : null,
+            trap ? this.createSpellTrapInstance(trap.id, `${tag}_tr_${Date.now()}`, this.getCommanderCondition(trap.id, isP1)) : null
+          ].filter(Boolean);
+
+          for (let k = 0; k < extras.length && deck.length > 0; k++) {
+            deck.pop();
+          }
+          deck.push(...extras);
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+          }
+        };
+        seedDeckSpecials(p1Deck, 'p1');
+        seedDeckSpecials(p2Deck, 'p2');
+      }
+
       const p1Hand = isTutorial
         ? ['goblin_soldier', 'goblin_archer', 'orc_infantry', 'rust_bucket', 'werewolf_pup', 'merfolk', 'vampire_bat'].map((id, idx) => this.createCardInstance(id, `tut_p1h_${idx}`))
         : p1Deck.splice(0, 7);
@@ -824,13 +985,23 @@
       const firstTeam = isTutorial ? 1 : (Math.random() < 0.5 ? 1 : 2);
       const starterName = firstTeam === 1 ? playerName : oppName;
 
+      clearTimeout(this._mulliganRevealTimer);
+      clearTimeout(this._mulliganReturnTimer);
+      clearTimeout(this._mulliganRetreatTimer);
+
       this.state = {
         round: 1,
         turnTeam: firstTeam,
         mulliganActive: !isTutorial,
         mulliganLeft: isTutorial ? 0 : 2,
         mulliganSelectedUids: [],
+        mulliganRevealing: false,
+        mulliganReturning: false,
+        mulliganRevealedUids: [],
+        mulliganRetreating: false,
         playedCardThisTurn: false,
+        setSpellTrapThisTurn: false,
+        pendingTargetMode: null,
         selectedHandUid: null,
         selectedAttackerUid: null,
         inspectedCard: p1Hand[0] || this.createCardInstance('goblin_soldier'),
@@ -841,6 +1012,17 @@
             roundWins: 0,
             passed: false,
             turnsThisRound: 0,
+            commanderId: p1CmdCard ? p1CmdCard.id : null,
+            commanderCard: p1CmdCard,
+            commanderUsedThisRound: false,
+            commanderUsedThisMatch: false,
+            firstUnitPlayedThisRound: false,
+            spellTrapSlot: null,
+            _usedSpecialCards: [],
+            meleeIceStormTurns: 0,
+            meleeIceStormActiveThisTurn: false,
+            rangedSmokeScreenTurns: 0,
+            rangedSmokeScreenActiveThisTurn: false,
             deck: p1Deck,
             hand: p1Hand,
             graveyard: [],
@@ -853,6 +1035,17 @@
             roundWins: 0,
             passed: false,
             turnsThisRound: 0,
+            commanderId: p2CmdCard ? p2CmdCard.id : null,
+            commanderCard: p2CmdCard,
+            commanderUsedThisRound: false,
+            commanderUsedThisMatch: false,
+            firstUnitPlayedThisRound: false,
+            spellTrapSlot: null,
+            _usedSpecialCards: [],
+            meleeIceStormTurns: 0,
+            meleeIceStormActiveThisTurn: false,
+            rangedSmokeScreenTurns: 0,
+            rangedSmokeScreenActiveThisTurn: false,
             deck: p2Deck,
             hand: p2Hand,
             graveyard: [],
@@ -1188,7 +1381,7 @@
     // Mulligan Phase
     // -------------------------------------------------------------------------
     mulliganCard(uid) {
-      if (!this.state || !this.state.mulliganActive || this.state.mulliganLeft <= 0) return;
+      if (!this.state || !this.state.mulliganActive || this.state.mulliganLeft <= 0 || this.state.mulliganRevealing) return;
       const p1 = this.state.players[1];
       const card = p1.hand.find(c => c.uid === uid);
       if (!card || p1.deck.length === 0) return;
@@ -1210,12 +1403,13 @@
     }
 
     confirmMulligan() {
-      if (!this.state || !this.state.mulliganActive) return;
+      if (!this.state || !this.state.mulliganActive || this.state.mulliganRevealing) return;
       const selected = this.state.mulliganSelectedUids || [];
       if (selected.length === 0) return;
 
       const p1 = this.state.players[1];
       const swappedCards = [];
+      const drawnUids = [];
 
       // Draw replacement cards into each selected slot before returning swapped cards to deck
       selected.forEach(uid => {
@@ -1225,6 +1419,7 @@
         const drawn = p1.deck.shift();
         p1.hand.splice(idx, 0, drawn);
         swappedCards.push(swapped);
+        drawnUids.push(drawn.uid);
         this.state.inspectedCard = drawn;
         this.log(`🔄 Mulliganed ${swapped.name} → drew ${drawn.name}.`, 'team1');
       });
@@ -1238,14 +1433,51 @@
       this.state.mulliganLeft = Math.max(0, this.state.mulliganLeft - swappedCards.length);
       this.state.mulliganSelectedUids = [];
       window.soundFX?.playCardFlipReveal?.(false);
-      this.finishMulligan();
+
+      if (this.headless || drawnUids.length === 0) {
+        this.finishMulligan();
+        return;
+      }
+
+      this.state.mulliganRevealing = true;
+      this.state.mulliganReturning = false;
+      this.state.mulliganRevealedUids = drawnUids;
+      this.render();
+
+      clearTimeout(this._mulliganRevealTimer);
+      clearTimeout(this._mulliganReturnTimer);
+      this._mulliganRevealTimer = setTimeout(() => {
+        if (!this.state || !this.state.mulliganRevealing) return;
+        this.state.mulliganReturning = true;
+        document.getElementById('gwent-mulligan-stage')?.classList.add('is-returning');
+        this._mulliganReturnTimer = setTimeout(() => {
+          if (!this.state) return;
+          this.state.mulliganRevealing = false;
+          this.state.mulliganReturning = false;
+          this.state.mulliganRevealedUids = [];
+          this.finishMulligan();
+        }, 340);
+      }, 1350);
     }
 
     finishMulligan() {
-      if (!this.state) return;
+      if (!this.state || this.state.mulliganRevealing) return;
+      clearTimeout(this._mulliganRevealTimer);
+      clearTimeout(this._mulliganReturnTimer);
       this.state.mulliganActive = false;
       this.state.mulliganSelectedUids = [];
+      this.state.mulliganRevealing = false;
+      this.state.mulliganReturning = false;
+      this.state.mulliganRevealedUids = [];
       this.state.selectedHandUid = null;
+      if (!this.headless) {
+        this.state.mulliganRetreating = true;
+        clearTimeout(this._mulliganRetreatTimer);
+        this._mulliganRetreatTimer = setTimeout(() => {
+          if (this.state) this.state.mulliganRetreating = false;
+          document.getElementById('gwent-player-hand')?.classList.remove('mulligan-retreating');
+        }, 420);
+      }
       window.soundFX?.playClick?.();
       const starterName = this.state.players[this.state.turnTeam]?.name || 'Player 1';
       this.log(`⚔️ Mulligan complete! ${starterName} moves first in Round 1.`, 'system');
@@ -1256,6 +1488,478 @@
       } else if (!this.headless) {
         this.checkAutoEndTurn(this.state.turnTeam);
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // Commander Cards & Shared Face-Down Spell/Trap Slot
+    // -------------------------------------------------------------------------
+    canDeployCommander(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive || this.state.pendingOptionalPlay) return false;
+      if (team !== this.state.turnTeam) return false;
+      const p = this.state.players?.[team];
+      if (!p || p.passed || p.commanderId) return false;
+      return (p.hand || []).some(c => c && c.cardType === 'commander');
+    }
+
+    deployCommanderCard(team, uid) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive) return false;
+      if (team !== this.state.turnTeam) return false;
+      const player = this.state.players?.[team];
+      if (!player || player.passed || player.commanderId) return false;
+      const idx = player.hand.findIndex(c => c.uid === uid);
+      if (idx === -1) return false;
+      const card = player.hand[idx];
+      if (card.cardType !== 'commander') return false;
+
+      player.hand.splice(idx, 1);
+      player.commanderId = card.id;
+      player.commanderCard = card;
+      player.commanderUsedThisRound = false;
+      player.commanderUsedThisMatch = false;
+      this.state.selectedHandUid = null;
+      this.state.selectedAttackerUid = null;
+      this.state.pendingTargetMode = null;
+      this.hideAbilityPopup();
+
+      window.soundFX?.playCardFlipReveal?.(true);
+      this.log(`👑 ${player.name} placed ${card.name} into the Commander Slot — ${card.passiveDesc}`, team === 1 ? 'team1' : 'team2');
+      this.render();
+      this.checkAutoEndTurn(team);
+      return true;
+    }
+
+    canSetAnySpellTrap(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive || this.state.pendingOptionalPlay) return false;
+      if (team !== this.state.turnTeam || this.state.setSpellTrapThisTurn) return false;
+      const p = this.state.players?.[team];
+      if (!p || p.passed || p.spellTrapSlot) return false;
+      return (p.hand || []).some(c => c && (c.cardType === 'spell' || c.cardType === 'trap'));
+    }
+
+    isCommanderActiveReady(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive) return false;
+      const p = this.state.players?.[team];
+      if (!p || p.passed || !p.commanderId) return false;
+      const cmd = CardReg.getCommander(p.commanderId);
+      if (!cmd) return false;
+      if (String(cmd.targetMode || '').startsWith('passive')) return false;
+      const used = cmd.cooldown === 'match' ? p.commanderUsedThisMatch : p.commanderUsedThisRound;
+      if (used) return false;
+      if (cmd.targetMode === 'ally') return this.getAllBoardCards(team).length > 0;
+      if (cmd.targetMode === 'enemy') return this.getAllBoardCards(team === 1 ? 2 : 1).length > 0;
+      if (cmd.id === 'cmd_alpha_packmaster') return this.getAllBoardCards(team).length > 0;
+      return true;
+    }
+
+    isArmedSpellReady(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive) return false;
+      const p = this.state.players?.[team];
+      const slot = p?.spellTrapSlot;
+      if (!p || p.passed || !slot || !slot.armed || slot.card?.cardType !== 'spell') return false;
+      const card = slot.card;
+      if (card.targetMode === 'ally') return this.getAllBoardCards(team).length > 0;
+      if (card.targetMode === 'enemy') return this.getAllBoardCards(team === 1 ? 2 : 1).length > 0;
+      if (card.id === 'spell_faction_rally') return this.getAllBoardCards(team).length > 0;
+      if (card.id === 'spell_soul_recall') return (p.graveyard || []).length > 0;
+      return true;
+    }
+
+    setSpellTrapCard(team, uid) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive) return false;
+      if (team !== this.state.turnTeam) return false;
+      const player = this.state.players?.[team];
+      if (!player || player.passed) return false;
+      if (this.state.setSpellTrapThisTurn) {
+        this.log(`⏳ ${player.name} already set a Spell/Trap card this turn.`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      if (player.spellTrapSlot) {
+        this.log(`🔮 Your Spell/Trap slot is already occupied (${player.spellTrapSlot.card.name}).`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      const idx = player.hand.findIndex(c => c.uid === uid);
+      if (idx === -1) return false;
+      const card = player.hand[idx];
+      if (card.cardType !== 'spell' && card.cardType !== 'trap') return false;
+
+      player.hand.splice(idx, 1);
+      player.spellTrapSlot = { card, armed: false };
+      this.state.setSpellTrapThisTurn = true;
+      this.state.selectedHandUid = null;
+      this.state.selectedAttackerUid = null;
+      this.state.pendingTargetMode = null;
+      this.hideAbilityPopup();
+
+      window.soundFX?.playCardFlipReveal?.(false);
+      const logType = team === 1 ? 'team1' : 'team2';
+      const hiddenLabel = (team === 1 || this.gameMode === '2p') ? `${card.name} (${card.cardType.toUpperCase()})` : 'a hidden card';
+      const readyHint = card.cardType === 'trap' ? 'arms at end of turn' : 'arms on your next turn';
+      this.log(`🔮 ${player.name} set ${hiddenLabel} face-down (${readyHint}).`, logType);
+
+      this.render();
+      this.checkAutoEndTurn(team);
+      return true;
+    }
+
+    activateArmedSpell(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive || team !== this.state.turnTeam) return false;
+      const p = this.state.players?.[team];
+      const slot = p?.spellTrapSlot;
+      if (!p || p.passed || !slot || slot.card?.cardType !== 'spell') return false;
+      if (!slot.armed) {
+        this.log(`⏳ ${slot.card.name} is still charging and becomes active on your next turn.`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      if (!this.isArmedSpellReady(team)) {
+        this.log(`⚠️ No valid targets available to cast ${slot.card.name} right now.`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      const card = slot.card;
+      if (this.state.pendingTargetMode?.kind === 'spell' && this.state.pendingTargetMode?.team === team) {
+        this.state.pendingTargetMode = null;
+        this.render();
+        return false;
+      }
+      if (card.targetMode === 'ally' || card.targetMode === 'enemy') {
+        this.state.selectedHandUid = null;
+        this.state.selectedAttackerUid = null;
+        this.state.pendingTargetMode = {
+          kind: 'spell',
+          team,
+          targetType: card.targetMode,
+          sourceName: card.name
+        };
+        window.soundFX?.playClick?.();
+        this.log(`✨ ${card.name}: Click a glowing ${card.targetMode === 'ally' ? 'allied' : 'enemy'} unit on the board.`, team === 1 ? 'team1' : 'team2');
+        this.render();
+        return true;
+      }
+      return this.executeSpellEffect(team, null, null);
+    }
+
+    activateCommander(team) {
+      if (this.isMatchOver || !this.state || this.state.mulliganActive || team !== this.state.turnTeam) return false;
+      const p = this.state.players?.[team];
+      if (!p || p.passed || !p.commanderId) return false;
+      const cmd = CardReg.getCommander(p.commanderId);
+      const used = cmd.cooldown === 'match' ? p.commanderUsedThisMatch : p.commanderUsedThisRound;
+      if (used) {
+        this.log(`⏳ ${cmd.name}'s command ability is already used this ${cmd.cooldown}.`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      if (!this.isCommanderActiveReady(team)) {
+        this.log(`⚠️ No valid targets available for ${cmd.name}'s ${cmd.activeTitle}.`, team === 1 ? 'team1' : 'team2');
+        return false;
+      }
+      if (this.state.pendingTargetMode?.kind === 'commander' && this.state.pendingTargetMode?.team === team) {
+        this.state.pendingTargetMode = null;
+        this.render();
+        return false;
+      }
+      if (cmd.targetMode === 'ally' || cmd.targetMode === 'enemy') {
+        this.state.selectedHandUid = null;
+        this.state.selectedAttackerUid = null;
+        this.state.pendingTargetMode = {
+          kind: 'commander',
+          team,
+          targetType: cmd.targetMode,
+          sourceName: cmd.activeTitle
+        };
+        window.soundFX?.playClick?.();
+        this.log(`👑 ${cmd.activeTitle}: Click a glowing ${cmd.targetMode === 'ally' ? 'allied' : 'enemy'} unit.`, team === 1 ? 'team1' : 'team2');
+        this.render();
+        return true;
+      }
+      return this.executeCommanderEffect(team, null, null);
+    }
+
+    resolvePendingTarget(targetTeam, targetCard) {
+      const mode = this.state?.pendingTargetMode;
+      if (!mode || !targetCard) return false;
+      if (mode.kind === 'adjacent_attack' && mode.sourceCard && targetCard.uid === mode.sourceCard.uid) {
+        this.state.pendingTargetMode = null;
+        this._hoveredEnemyTargetUid = null;
+        window.soundFX?.playClick?.();
+        if (mode.skipLog) this.log(mode.skipLog, mode.team === 1 ? 'team1' : 'team2');
+        this.render();
+        this.checkAutoEndTurn(mode.team);
+        return true;
+      }
+      const valid = (mode.targetType === 'ally' && targetTeam === mode.team) ||
+                    (mode.targetType === 'enemy' && targetTeam !== mode.team);
+      if (!valid) return false;
+
+      if (mode.kind === 'adjacent_attack') {
+        const chosen = (mode.candidates || []).find(cand => cand?.card?.uid === targetCard.uid);
+        if (!chosen) return false;
+        this.state.pendingTargetMode = null;
+        this._hoveredEnemyTargetUid = null;
+        if (typeof mode.onSelect === 'function') mode.onSelect(chosen);
+        this.render();
+        this.checkAutoEndTurn(mode.team);
+        return true;
+      }
+
+      this.state.pendingTargetMode = null;
+      this._hoveredEnemyTargetUid = null;
+      if (mode.kind === 'spell') {
+        return this.executeSpellEffect(mode.team, targetTeam, targetCard);
+      }
+      if (mode.kind === 'commander') {
+        return this.executeCommanderEffect(mode.team, targetTeam, targetCard);
+      }
+      return false;
+    }
+
+    executeSpellEffect(team, targetTeam, targetCard) {
+      const p = this.state?.players?.[team];
+      const slot = p?.spellTrapSlot;
+      if (!p || !slot || !slot.armed || slot.card?.cardType !== 'spell') return false;
+      const card = slot.card;
+      const logType = team === 1 ? 'team1' : 'team2';
+
+      if (card.id === 'spell_smoke_screen') {
+        const oppTeam = team === 1 ? 2 : 1;
+        const oppPlayer = this.state.players[oppTeam];
+        oppPlayer.rangedSmokeScreenTurns = Math.max(oppPlayer.rangedSmokeScreenTurns || 0, 2);
+        window.soundFX?.playElementAttack?.('air');
+        this.log(`🌫️ ${p.name} cast ${card.name}: ${oppPlayer.name}'s Ranged row is shrouded in fog for 2 turns — no Ranged unit can attack!`, logType);
+      } else if (card.id === 'spell_ice_storm') {
+        const oppTeam = team === 1 ? 2 : 1;
+        const oppPlayer = this.state.players[oppTeam];
+        oppPlayer.meleeIceStormTurns = Math.max(oppPlayer.meleeIceStormTurns || 0, 2);
+        window.soundFX?.playElementAttack?.('water');
+        this.log(`❄️ ${p.name} cast ${card.name}: ${oppPlayer.name}'s Melee row is immobilized for 2 turns — no Melee unit can attack!`, logType);
+      } else if (card.id === 'spell_aegis_ward') {
+        if (!targetCard) return false;
+        targetCard.shield = true;
+        targetCard.armor = (targetCard.armor || 0) + 2;
+        window.soundFX?.playArmorHit?.();
+        this.log(`🛡️ ${p.name} cast ${card.name}: ${targetCard.name} gained Shield and +2 Armor!`, logType);
+      } else if (card.id === 'spell_faction_rally') {
+        const meleeScore = this.getRowScore(team, 'melee');
+        const rangedScore = this.getRowScore(team, 'ranged');
+        const bestRow = (p.rows.melee.length > 0 && (meleeScore >= rangedScore || p.rows.ranged.length === 0)) ? 'melee' : 'ranged';
+        const rowCards = p.rows[bestRow] || [];
+        if (rowCards.length === 0) return false;
+        const roleCounts = {};
+        rowCards.forEach(c => { roleCounts[c.role] = (roleCounts[c.role] || 0) + 1; });
+        const hasFactionPair = Object.values(roleCounts).some(cnt => cnt >= 2);
+        const pwrGain = hasFactionPair ? 2 : 1;
+        rowCards.forEach(c => {
+          c.power += pwrGain;
+          c.armor = (c.armor || 0) + 2;
+        });
+        window.soundFX?.playHeal?.();
+        this.log(`📯 ${p.name} cast ${card.name} on ${ROW_LABELS[bestRow]}: allies gained +${pwrGain} Power & +2 Armor!`, logType);
+      } else if (card.id === 'spell_frostbound_stasis') {
+        if (!targetCard) return false;
+        targetCard.frozenTurns = Math.max(targetCard.frozenTurns || 0, 1);
+        targetCard.attackedThisTurn = true;
+        const allies = this.getAllBoardCards(team).sort((a, b) => (a.armor || 0) - (b.armor || 0));
+        if (allies[0]) allies[0].armor = (allies[0].armor || 0) + 2;
+        window.soundFX?.playElementAttack?.('water');
+        this.log(`❄️ ${p.name} cast ${card.name}: Froze ${targetCard.name}${allies[0] ? ` & gave ${allies[0].name} +2 Armor` : ''}!`, logType);
+      } else if (card.id === 'spell_soul_recall') {
+        if (!p.graveyard || p.graveyard.length === 0) return false;
+        p.graveyard.sort((a, b) => (b.basePower || 0) - (a.basePower || 0));
+        const recalled = p.graveyard.shift();
+        recalled.power = recalled.basePower;
+        recalled.armor = GWENT_CARDS[recalled.id]?.armor || 0;
+        recalled.shield = Boolean(GWENT_CARDS[recalled.id]?.shield);
+        recalled.bonusDeployArmor = (recalled.bonusDeployArmor || 0) + 2;
+        recalled.attackedThisTurn = false;
+        recalled.frozenTurns = 0;
+        p.hand.push(recalled);
+        window.soundFX?.playHeal?.();
+        this.log(`✨ ${p.name} cast ${card.name}: Returned ${recalled.name} to hand (+2 Armor on replay)!`, logType);
+      }
+
+      card._playedInMatch = true;
+      p._usedSpecialCards = p._usedSpecialCards || [];
+      p._usedSpecialCards.push(card);
+      if (Array.isArray(this._simCardsPlayed)) {
+        this._simCardsPlayed.push({ id: card.id, team, round: this.state.round });
+      }
+      p.spellTrapSlot = null;
+      if (this.isAiTeam(team)) {
+        this.showTriggeredCardReveal(card, {
+          badge: '✨ SPELL CAST',
+          team,
+          summary: `${p.name} activated ${card.name}!`,
+          durationMs: 3600
+        });
+      }
+      this.showTurnSwitchBanner(`✨ ${card.name.toUpperCase()} CAST!`, `${p.name} activated Spell`, team, 1900);
+      this.render();
+      this.checkAutoEndTurn(team);
+      return true;
+    }
+
+    executeCommanderEffect(team, targetTeam, targetCard) {
+      const p = this.state?.players?.[team];
+      if (!p || !p.commanderId) return false;
+      const cmd = CardReg.getCommander(p.commanderId);
+      const logType = team === 1 ? 'team1' : 'team2';
+
+      if (cmd.id === 'cmd_warden_oakhaven') {
+        if (!targetCard) return false;
+        targetCard.shield = true;
+        window.soundFX?.playArmorHit?.();
+        this.log(`🛡️ ${cmd.name} (${cmd.activeTitle}): Granted Shield to ${targetCard.name}!`, logType);
+      } else if (cmd.id === 'cmd_alpha_packmaster') {
+        const allies = this.getAllBoardCards(team);
+        if (allies.length === 0) return false;
+        const counts = {};
+        allies.forEach(c => { counts[c.role] = (counts[c.role] || 0) + 1; });
+        const topRole = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+        allies.filter(c => c.role === topRole).forEach(c => {
+          c.armor = (c.armor || 0) + 2;
+        });
+        window.soundFX?.playHowl?.();
+        this.log(`🐺 ${cmd.name} (${cmd.activeTitle}): All ${topRole} allies gained +2 Armor!`, logType);
+      } else if (cmd.id === 'cmd_tidecaller_sovereign') {
+        if (!targetCard) return false;
+        targetCard.frozenTurns = Math.max(targetCard.frozenTurns || 0, 1);
+        targetCard.attackedThisTurn = true;
+        window.soundFX?.playElementAttack?.('water');
+        this.log(`🌊 ${cmd.name} (${cmd.activeTitle}): Froze ${targetCard.name} for 1 turn!`, logType);
+      } else if (cmd.id === 'cmd_ironclad_artificer') {
+        if (!targetCard) return false;
+        targetCard.armor = (targetCard.armor || 0) + 3;
+        window.soundFX?.playArmorHit?.();
+        this.log(`⚙️ ${cmd.name} (${cmd.activeTitle}): Granted ${targetCard.name} +3 Armor!`, logType);
+      }
+
+      p.commanderUsedThisRound = true;
+      if (cmd.cooldown === 'match') p.commanderUsedThisMatch = true;
+      if (this.isAiTeam(team) && p.commanderCard) {
+        this.showTriggeredCardReveal(p.commanderCard, {
+          badge: `${cmd.icon || '👑'} COMMANDER ABILITY`,
+          team,
+          summary: `${cmd.name} activated ${cmd.activeTitle}!`,
+          durationMs: 3600
+        });
+      }
+      this.showTurnSwitchBanner(`${cmd.icon} ${cmd.activeTitle.toUpperCase()}!`, cmd.name, team, 1700);
+      this.render();
+      this.checkAutoEndTurn(team);
+      return true;
+    }
+
+    checkAndTriggerTrap(defenderTeam, triggerType, ctx = {}) {
+      const defPlayer = this.state?.players?.[defenderTeam];
+      const slot = defPlayer?.spellTrapSlot;
+      if (!defPlayer || !slot || !slot.armed || slot.card?.cardType !== 'trap' || slot.card?.trigger !== triggerType) {
+        return ctx;
+      }
+      const trap = slot.card;
+      const logType = defenderTeam === 1 ? 'team1' : 'team2';
+
+      if (trap.id === 'trap_survive_another_day') {
+        const tgt = ctx.targetCard;
+        const wouldBeLethal = Boolean(
+          ctx.targetRow !== 'commander' &&
+          tgt &&
+          !tgt.shield &&
+          !(tgt.armor > 0) &&
+          ((tgt.power || 0) - (ctx.damage || 0)) <= 0
+        );
+        if (!wouldBeLethal) return ctx;
+
+        defPlayer.spellTrapSlot = null;
+        trap._playedInMatch = true;
+        defPlayer._usedSpecialCards = defPlayer._usedSpecialCards || [];
+        defPlayer._usedSpecialCards.push(trap);
+        if (Array.isArray(this._simCardsPlayed)) {
+          this._simCardsPlayed.push({ id: trap.id, team: defenderTeam, round: this.state.round });
+        }
+
+        const rowArr = defPlayer.rows?.[ctx.targetRow] || [];
+        const tgtIdx = rowArr.findIndex(c => c.uid === tgt.uid);
+        if (tgtIdx !== -1) rowArr.splice(tgtIdx, 1);
+        tgt.frozenTurns = 0;
+        tgt.attackedThisTurn = false;
+        tgt.shield = false;
+        tgt.power = (tgt.power || 0) + 2;
+        tgt.armor = (tgt.armor || 0) + 2;
+        defPlayer.hand.push(tgt);
+        ctx.cancelAttack = true;
+        window.soundFX?.playElementAttack?.('plant');
+        this.log(
+          `🌿 TRAP SPRUNG — ${trap.name}! Canceled ${ctx.attacker?.name || 'the enemy'}'s lethal attack and returned ${tgt.name} to ${defPlayer.name}'s hand with +2 Power and +2 Armor!`,
+          logType
+        );
+        this.showTriggeredCardReveal(trap, {
+          badge: `${trap.icon || '⚡'} TRAP SPRUNG`,
+          team: defenderTeam,
+          summary: `Returned ${tgt.name} to hand with +2 Power & +2 Armor!`,
+          durationMs: 3900
+        });
+        this.showTurnSwitchBanner(`${trap.icon} TRAP: ${trap.name.toUpperCase()}!`, `${defPlayer.name}'s Ambush Triggered`, defenderTeam, 2000);
+        return ctx;
+      }
+
+      defPlayer.spellTrapSlot = null;
+      trap._playedInMatch = true;
+      defPlayer._usedSpecialCards = defPlayer._usedSpecialCards || [];
+      defPlayer._usedSpecialCards.push(trap);
+      if (Array.isArray(this._simCardsPlayed)) {
+        this._simCardsPlayed.push({ id: trap.id, team: defenderTeam, round: this.state.round });
+      }
+
+      let trapSummary = `${defPlayer.name}'s trap triggered!`;
+      if (trap.id === 'trap_bombs_away') {
+        const enemyTeam = ctx.passedTeam || (defenderTeam === 1 ? 2 : 1);
+        const enemyPlayer = this.state.players[enemyTeam];
+        const meleeTargets = [...(enemyPlayer?.rows?.melee || [])];
+        trapSummary = `Dealt 2 damage to ${meleeTargets.length} enemy Melee unit(s)!`;
+        window.soundFX?.playElementAttack?.('fire');
+        this.log(
+          `💣 TRAP SPRUNG — ${trap.name}! Blasted ${enemyPlayer?.name || 'enemy'}'s Melee row for 2 damage to ${meleeTargets.length} unit(s)!`,
+          logType
+        );
+        meleeTargets.forEach(u => {
+          if (!this.isMatchOver) this.damageUnit(u, 2, enemyTeam, 'melee');
+        });
+      } else if (trap.id === 'trap_mirror_aegis' && ctx.targetCard) {
+        ctx.targetCard.shield = true;
+        ctx.targetCard.armor = (ctx.targetCard.armor || 0) + 2;
+        trapSummary = `${ctx.targetCard.name} gained Shield and +2 Armor!`;
+        window.soundFX?.playArmorHit?.();
+        this.log(`🪞 TRAP SPRUNG — ${trap.name}! ${ctx.targetCard.name} gained Shield and +2 Armor!`, logType);
+      } else if (trap.id === 'trap_bramble_snare' && ctx.attacker) {
+        ctx.damage = Math.max(1, Math.floor((ctx.damage || 1) / 2));
+        ctx.attacker.frozenTurns = Math.max(ctx.attacker.frozenTurns || 0, 1);
+        trapSummary = `Halved damage to ${ctx.damage} and Froze ${ctx.attacker.name}!`;
+        window.soundFX?.playElementAttack?.('plant');
+        this.log(`🌿 TRAP SPRUNG — ${trap.name}! Halved damage to ${ctx.damage} and Froze ${ctx.attacker.name}!`, logType);
+      } else if (trap.id === 'trap_thorns_ambush' && ctx.attacker) {
+        if (ctx.targetCard) ctx.targetCard.armor = (ctx.targetCard.armor || 0) + 1;
+        const atkRow = (this.state.players[ctx.attackerTeam]?.rows?.melee || []).some(c => c.uid === ctx.attacker.uid) ? 'melee' : 'ranged';
+        trapSummary = `Dealt 3 damage to ${ctx.attacker.name} & gave defender +1 Armor!`;
+        this.log(`⚡ TRAP SPRUNG — ${trap.name}! Counter-struck ${ctx.attacker.name} for 3 damage before combat!`, logType);
+        this.damageUnit(ctx.attacker, 3, ctx.attackerTeam, atkRow);
+        const attackerSurvived = (this.state.players[ctx.attackerTeam]?.rows?.[atkRow] || []).some(c => c.uid === ctx.attacker.uid);
+        if (!attackerSurvived) ctx.cancelAttack = true;
+      } else if (trap.id === 'trap_dampening_rune' && ctx.deployedCard) {
+        this.getAllBoardCards(defenderTeam).forEach(c => {
+          c.armor = (c.armor || 0) + 1;
+        });
+        ctx.deployedCard.power = Math.max(1, (ctx.deployedCard.power || 1) - 2);
+        trapSummary = `Allies gained +1 Armor & ${ctx.deployedCard.name} lost 2 Power!`;
+        window.soundFX?.playArmorHit?.();
+        this.log(`🔮 TRAP SPRUNG — ${trap.name}! All ${defPlayer.name} allies gained +1 Armor and ${ctx.deployedCard.name} lost 2 Power!`, logType);
+      }
+
+      this.showTriggeredCardReveal(trap, {
+        badge: `${trap.icon || '⚡'} TRAP SPRUNG`,
+        team: defenderTeam,
+        summary: trapSummary,
+        durationMs: 3900
+      });
+      this.showTurnSwitchBanner(`${trap.icon} TRAP: ${trap.name.toUpperCase()}!`, `${defPlayer.name}'s Ambush Triggered`, defenderTeam, 2000);
+      return ctx;
     }
 
     // -------------------------------------------------------------------------
@@ -1328,7 +2032,20 @@
       return null;
     }
 
+    isCommanderTargetable(defenderTeam) {
+      const p1 = this.state?.players?.[1];
+      const p2 = this.state?.players?.[2];
+      const defPlayer = this.state?.players?.[defenderTeam];
+      if (!defPlayer || !defPlayer.commanderCard || defPlayer.commanderCard.power <= 0) return false;
+      if ((p1?.turnsThisRound || 0) < 1 || (p2?.turnsThisRound || 0) < 1) return false;
+      return this.getAllBoardCards(defenderTeam).length === 0;
+    }
+
     canCardAttackTargetRow(attackerTeam, attackerUid, targetRow) {
+      if (targetRow === 'commander') {
+        const oppTeam = attackerTeam === 1 ? 2 : 1;
+        return this.isCommanderTargetable(oppTeam);
+      }
       const attackerRow = this.getCardRowKey(attackerTeam, attackerUid);
       if (targetRow === 'ranged') {
         const oppTeam = attackerTeam === 1 ? 2 : 1;
@@ -1347,7 +2064,8 @@
 
     getValidAttackTargets(attackerTeam, attackerUid) {
       const oppTeam = attackerTeam === 1 ? 2 : 1;
-      const rows = this.state?.players?.[oppTeam]?.rows;
+      const oppPlayer = this.state?.players?.[oppTeam];
+      const rows = oppPlayer?.rows;
       if (!rows) return [];
       const targets = [];
       ['melee', 'ranged'].forEach(rk => {
@@ -1359,6 +2077,9 @@
           });
         }
       });
+      if (this.isCommanderTargetable(oppTeam) && oppPlayer.commanderCard) {
+        targets.push({ card: oppPlayer.commanderCard, rowKey: 'commander' });
+      }
       return targets;
     }
 
@@ -1388,7 +2109,8 @@
     }
 
     canUseAnyAbility(team) {
-      if (this.state?.pendingOptionalPlay) return true;
+      if (this.state?.pendingOptionalPlay || this.state?.pendingTargetMode) return true;
+      if (this.canDeployCommander(team) || this.canSetAnySpellTrap(team) || this.isArmedSpellReady(team) || this.isCommanderActiveReady(team)) return true;
       return this.getAllBoardCards(team).some(c =>
         this.getBoostableAlliesFor(c, team).length > 0
       );
@@ -1413,8 +2135,91 @@
         clearTimeout(this.turnBannerTimeout);
         this.turnBannerTimeout = null;
       }
+      if (this.autoRevealTimeout) {
+        clearTimeout(this.autoRevealTimeout);
+        this.autoRevealTimeout = null;
+      }
       if (this.state) this.state.autoEndingTurn = false;
       document.getElementById('gwent-turn-switch-banner')?.classList.add('hidden');
+      document.getElementById('gwent-auto-reveal-banner')?.remove();
+    }
+
+    showTriggeredCardReveal(card, { badge = 'AUTO EFFECT', team = null, summary = '', durationMs = 3500 } = {}) {
+      if (this.headless || !card) return;
+      const battlefield = document.getElementById('gwent-battlefield');
+      if (!battlefield) return;
+
+      if (this.autoRevealTimeout) {
+        clearTimeout(this.autoRevealTimeout);
+        this.autoRevealTimeout = null;
+      }
+      document.getElementById('gwent-auto-reveal-banner')?.remove();
+
+      const def = CardReg.getCard?.(card.id) || CardReg.getCommander?.(card.id) || null;
+      const rawCardImg = (card.cardImg && card.cardImg !== 'Cards/Mythos_Card_Back.png')
+        ? card.cardImg
+        : ((def?.cardImg && def.cardImg !== 'Cards/Mythos_Card_Back.png') ? def.cardImg : null);
+      const imgSrc = card.traditionalCardImg || def?.traditionalCardImg || rawCardImg || null;
+      const desc = card.abilityDesc || card.passiveDesc || def?.abilityDesc || def?.passiveDesc || '';
+      const teamName = team && this.state?.players?.[team]?.name ? ` • ${this.state.players[team].name}` : '';
+
+      const banner = document.createElement('div');
+      banner.id = 'gwent-auto-reveal-banner';
+      banner.className = `gwent-auto-reveal-banner${team === 1 ? ' team-1' : (team === 2 ? ' team-2' : '')}`;
+      banner.title = 'Click to dismiss';
+
+      if (imgSrc) {
+        const img = document.createElement('img');
+        img.className = 'auto-reveal-card-img';
+        img.src = imgSrc;
+        img.alt = card.name || 'Card';
+        img.draggable = false;
+        banner.appendChild(img);
+      } else {
+        const iconTile = document.createElement('div');
+        iconTile.className = 'auto-reveal-card-fallback';
+        iconTile.textContent = card.icon || def?.icon || '🔮';
+        banner.appendChild(iconTile);
+      }
+
+      const body = document.createElement('div');
+      body.className = 'auto-reveal-body';
+
+      const badgeEl = document.createElement('div');
+      badgeEl.className = 'auto-reveal-badge';
+      badgeEl.textContent = `${badge}${teamName}`;
+      body.appendChild(badgeEl);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'auto-reveal-name';
+      nameEl.textContent = card.name || def?.name || 'Card';
+      body.appendChild(nameEl);
+
+      if (summary) {
+        const sumEl = document.createElement('div');
+        sumEl.className = 'auto-reveal-summary';
+        sumEl.textContent = summary;
+        body.appendChild(sumEl);
+      }
+
+      if (desc) {
+        const descEl = document.createElement('div');
+        descEl.className = 'auto-reveal-desc';
+        descEl.textContent = desc;
+        body.appendChild(descEl);
+      }
+
+      banner.appendChild(body);
+      const dismiss = () => {
+        if (this.autoRevealTimeout) {
+          clearTimeout(this.autoRevealTimeout);
+          this.autoRevealTimeout = null;
+        }
+        banner.remove();
+      };
+      banner.addEventListener('click', dismiss, { once: true });
+      battlefield.appendChild(banner);
+      this.autoRevealTimeout = setTimeout(dismiss, durationMs);
     }
 
     showTurnSwitchBanner(reasonText, nextText, nextTeam = null, durationMs = 2600) {
@@ -1456,7 +2261,11 @@
       if (this.hasAnyAvailableAction(team)) return false;
 
       const hasPlaceableHandCard = (player.hand || []).some(
-        c => c && (c.row === 'agile' || c.row === 'melee' || c.row === 'ranged')
+        c => c && (
+          c.row === 'agile' || c.row === 'melee' || c.row === 'ranged' ||
+          ((c.cardType === 'spell' || c.cardType === 'trap') && !player.spellTrapSlot) ||
+          (c.cardType === 'commander' && !player.commanderId)
+        )
       );
       let reasonText = 'NO VALID MOVES LEFT';
       if (!this.state.playedCardThisTurn && !hasPlaceableHandCard) {
@@ -1498,17 +2307,49 @@
     resetTurnAttackFlags(team) {
       if (!this.state) return;
       this.state.playedCardThisTurn = false;
-      this.getAllBoardCards(team).forEach(c => {
-        if (c.frozenTurns > 0) {
-          c.frozenTurns -= 1;
-          c.isFrozenThisTurn = true;
-          c.attackedThisTurn = true;
-          this.log(`❄️ ${c.name} is frozen and cannot attack this turn!`, team === 1 ? 'team1' : 'team2');
+      this.state.setSpellTrapThisTurn = false;
+      this.state.pendingTargetMode = null;
+      const p = this.state.players?.[team];
+      if (p) {
+        if (p.meleeIceStormTurns > 0) {
+          p.meleeIceStormActiveThisTurn = true;
+          p.meleeIceStormTurns -= 1;
+          this.log(`❄️ Ice Storm immobilizes ${p.name}'s Melee row! No Melee unit can attack this turn.`, team === 1 ? 'team1' : 'team2');
         } else {
-          c.isFrozenThisTurn = false;
-          c.attackedThisTurn = false;
+          p.meleeIceStormActiveThisTurn = false;
         }
-        c.mansonBoostedThisTurn = false;
+        if (p.rangedSmokeScreenTurns > 0) {
+          p.rangedSmokeScreenActiveThisTurn = true;
+          p.rangedSmokeScreenTurns -= 1;
+          this.log(`🌫️ Smoke Screen blankets ${p.name}'s Ranged row! No Ranged unit can attack this turn.`, team === 1 ? 'team1' : 'team2');
+        } else {
+          p.rangedSmokeScreenActiveThisTurn = false;
+        }
+      }
+      const meleeFrozen = Boolean(p?.meleeIceStormActiveThisTurn);
+      const rangedSmoked = Boolean(p?.rangedSmokeScreenActiveThisTurn);
+      ['melee', 'ranged'].forEach(rk => {
+        (p?.rows?.[rk] || []).forEach(c => {
+          const iceLocked = rk === 'melee' && meleeFrozen;
+          const smokeLocked = rk === 'ranged' && rangedSmoked;
+          c.isSmokedThisTurn = smokeLocked;
+          if (c.frozenTurns > 0) {
+            c.frozenTurns -= 1;
+            c.isFrozenThisTurn = true;
+            c.attackedThisTurn = true;
+            this.log(`❄️ ${c.name} is frozen and cannot attack this turn!`, team === 1 ? 'team1' : 'team2');
+          } else if (iceLocked) {
+            c.isFrozenThisTurn = true;
+            c.attackedThisTurn = true;
+          } else if (smokeLocked) {
+            c.isFrozenThisTurn = false;
+            c.attackedThisTurn = true;
+          } else {
+            c.isFrozenThisTurn = false;
+            c.attackedThisTurn = false;
+          }
+          c.mansonBoostedThisTurn = false;
+        });
       });
     }
 
@@ -1532,6 +2373,46 @@
       this.state.inspectedCard = card;
       window.soundFX?.playClick?.();
 
+      const isCommander = card.cardType === 'commander';
+      if (isCommander) {
+        if (player.passed || player.commanderId) {
+          this.state.selectedHandUid = null;
+          this.showAbilityPopup(card);
+          this.render();
+          return;
+        }
+        if (this.state.selectedHandUid === uid) {
+          this.deployCommanderCard(activeTeam, uid);
+          return;
+        }
+        this.state.selectedAttackerUid = null;
+        this.state.pendingTargetMode = null;
+        this.state.selectedHandUid = uid;
+        this.showAbilityPopup(card);
+        this.render();
+        return;
+      }
+
+      const isSpellOrTrap = card.cardType === 'spell' || card.cardType === 'trap';
+      if (isSpellOrTrap) {
+        if (player.passed || this.state.setSpellTrapThisTurn || player.spellTrapSlot) {
+          this.state.selectedHandUid = null;
+          this.showAbilityPopup(card);
+          this.render();
+          return;
+        }
+        if (this.state.selectedHandUid === uid) {
+          this.setSpellTrapCard(activeTeam, uid);
+          return;
+        }
+        this.state.selectedAttackerUid = null;
+        this.state.pendingTargetMode = null;
+        this.state.selectedHandUid = uid;
+        this.showAbilityPopup(card);
+        this.render();
+        return;
+      }
+
       if (player.passed || this.state.playedCardThisTurn) {
         this.state.selectedHandUid = null;
         this.showAbilityPopup(card);
@@ -1540,6 +2421,7 @@
       }
 
       this.state.selectedAttackerUid = null;
+      this.state.pendingTargetMode = null;
       this.state.selectedHandUid = uid;
       this.showAbilityPopup(card);
       this.render();
@@ -1580,6 +2462,10 @@
       const activeTeam = this.state.turnTeam;
       if (this.gameMode === 'ai' && activeTeam !== 1) return;
       if (this.state.players[activeTeam].passed) return;
+
+      if (this.state.pendingTargetMode) {
+        if (this.resolvePendingTarget(ownerTeam, card)) return;
+      }
 
       // If a hand card is selected for deployment, clicking left/right side of a board card in a valid row places it on that side
       if (ownerTeam === activeTeam && this.state.selectedHandUid && !this.state.playedCardThisTurn) {
@@ -1625,6 +2511,10 @@
         if (!canAttack && !canBoost) {
           if (!this.canTeamAttackThisTurn(activeTeam)) {
             this.log(`⏳ Neither player can attack on their first turn of Round ${this.state.round}.`, activeTeam === 1 ? 'team1' : 'team2');
+          } else if (rowKey === 'melee' && this.state.players[activeTeam]?.meleeIceStormActiveThisTurn) {
+            this.log(`❄️ ${card.name} is immobilized by Ice Storm and cannot attack this turn!`, activeTeam === 1 ? 'team1' : 'team2');
+          } else if (rowKey === 'ranged' && this.state.players[activeTeam]?.rangedSmokeScreenActiveThisTurn) {
+            this.log(`🌫️ ${card.name} is obscured by Smoke Screen and cannot attack this turn!`, activeTeam === 1 ? 'team1' : 'team2');
           } else if (card.attackedThisTurn) {
             this.log(`⏳ ${card.name} has already attacked this turn.`, activeTeam === 1 ? 'team1' : 'team2');
           } else if (hasAnyOpp) {
@@ -1669,7 +2559,7 @@
 
       const icon = cfg.icon || (isArmor ? '🛡️' : '🐺');
       const battlefield = document.getElementById('gwent-battlefield');
-      const tgtEl = battlefield?.querySelector(`.gwent-card[data-uid="${targetCard.uid}"]`);
+      const tgtEl = battlefield?.querySelector(`.gwent-card[data-uid="${targetCard.uid}"], .gwent-cmd-slot[data-uid="${targetCard.uid}"]`);
       if (battlefield && tgtEl) {
         const bfRect = battlefield.getBoundingClientRect();
         const tRect = tgtEl.getBoundingClientRect();
@@ -1710,9 +2600,25 @@
       if (!attacker || attacker.attackedThisTurn) return;
       if (targetCard?.unattackableTurns > 0) return;
 
-      const dmg = Math.max(1, attacker.power);
+      let dmg = Math.max(1, attacker.power);
       attacker.attackedThisTurn = true;
       this.state.selectedAttackerUid = null;
+
+      // Trigger opponent's armed Trap (on_enemy_attack) before damage lands
+      const trapCtx = this.checkAndTriggerTrap(targetTeam, 'on_enemy_attack', {
+        attacker,
+        attackerTeam,
+        targetCard,
+        targetRow,
+        damage: dmg,
+        cancelAttack: false
+      });
+      dmg = trapCtx.damage;
+      if (trapCtx.cancelAttack) {
+        this.render();
+        this.checkAutoEndTurn(attackerTeam);
+        return;
+      }
 
       // Capture positions before damageUnit/render in case Twin Tide triggers a second visual strike
       const srcMetrics = this.getBattlefieldCardMetrics(attacker.uid);
@@ -1726,12 +2632,24 @@
       const hitTwice = this.isDoubleHitActive(attacker, attackerTeam);
       this.log(`⚔️ ${attacker.name} attacked ${targetCard.name} for ${dmg} damage!`, logType);
       this.damageUnit(targetCard, dmg, targetTeam, targetRow);
+      if (this.isMatchOver) {
+        this.render();
+        return;
+      }
 
-      let targetDestroyed = !this.state.players[targetTeam]?.rows?.[targetRow]?.some(c => c.uid === targetCard.uid);
+      let targetDestroyed = targetRow === 'commander'
+        ? (targetCard.power <= 0)
+        : !this.state.players[targetTeam]?.rows?.[targetRow]?.some(c => c.uid === targetCard.uid);
       if (hitTwice && !targetDestroyed) {
         this.log(`🔱 ${attacker.name}'s Twin Tide strikes ${targetCard.name} a second time for ${dmg} damage!`, logType);
         this.damageUnit(targetCard, dmg, targetTeam, targetRow);
-        targetDestroyed = !this.state.players[targetTeam]?.rows?.[targetRow]?.some(c => c.uid === targetCard.uid);
+        if (this.isMatchOver) {
+          this.render();
+          return;
+        }
+        targetDestroyed = targetRow === 'commander'
+          ? (targetCard.power <= 0)
+          : !this.state.players[targetTeam]?.rows?.[targetRow]?.some(c => c.uid === targetCard.uid);
 
         if (srcMetrics && tgtMetrics) {
           setTimeout(() => {
@@ -1789,7 +2707,7 @@
 
     getBattlefieldCardMetrics(uid) {
       const battlefield = document.getElementById('gwent-battlefield');
-      const cardEl = battlefield?.querySelector(`.gwent-card[data-uid="${uid}"]`);
+      const cardEl = battlefield?.querySelector(`.gwent-card[data-uid="${uid}"], .gwent-cmd-slot[data-uid="${uid}"]`);
       if (!battlefield || !cardEl) return null;
       const bfRect = battlefield.getBoundingClientRect();
       const rect = cardEl.getBoundingClientRect();
@@ -1878,39 +2796,79 @@
 
     clearAttackTargetPreviewLine() {
       document.getElementById('gwent-target-preview-svg')?.remove();
+      document.querySelectorAll('.gwent-card.adjacent-splash-preview').forEach(el => {
+        el.classList.remove('adjacent-splash-preview');
+      });
     }
 
     renderAttackTargetPreviewLine() {
       this.clearAttackTargetPreviewLine();
-      if (!this.state || this.isMatchOver || this.state.mulliganActive || !this.state.selectedAttackerUid) return;
+      if (!this.state || this.isMatchOver || this.state.mulliganActive) return;
 
-      const activeTeam = this.state.turnTeam;
-      const attacker = this.getAllBoardCards(activeTeam).find(c => c.uid === this.state.selectedAttackerUid);
-      if (!attacker) return;
+      const pm = this.state.pendingTargetMode;
+      const activeTeam = pm?.kind === 'adjacent_attack' ? pm.team : this.state.turnTeam;
+      let originCard = null;
+      let isAdjacentAttack = false;
+      let validEnemyTargets = [];
+      let allyTarget = null;
 
-      let enemyTarget = null;
-      if (!attacker.attackedThisTurn && this.canTeamAttackThisTurn(activeTeam)) {
-        const validTargets = this.getValidAttackTargets(activeTeam, attacker.uid);
-        if (validTargets && validTargets.length > 0) {
-          const meleeTargets = validTargets.filter(t => t.rowKey === 'melee');
-          const pool = meleeTargets.length > 0 ? meleeTargets : validTargets;
-          enemyTarget = pool[Math.floor((pool.length - 1) / 2)]?.card || null;
+      if (pm?.kind === 'adjacent_attack' && pm.sourceCard) {
+        originCard = pm.sourceCard;
+        isAdjacentAttack = true;
+        validEnemyTargets = pm.candidates || [];
+      } else if (this.state.selectedAttackerUid) {
+        originCard = this.getAllBoardCards(activeTeam).find(c => c.uid === this.state.selectedAttackerUid) || null;
+        if (!originCard) return;
+        isAdjacentAttack = Boolean(originCard.adjacentAttack || originCard.splashAdjacent);
+        if (!originCard.attackedThisTurn && this.canTeamAttackThisTurn(activeTeam)) {
+          validEnemyTargets = this.getValidAttackTargets(activeTeam, originCard.uid) || [];
+        }
+        const boostableAllies = this.getBoostableAlliesFor(originCard, activeTeam);
+        allyTarget = boostableAllies.length > 0
+          ? boostableAllies[Math.floor((boostableAllies.length - 1) / 2)]
+          : null;
+      } else {
+        return;
+      }
+
+      if (!originCard) return;
+
+      let centerEnemyEntry = null;
+      if (validEnemyTargets.length > 0) {
+        if (this._hoveredEnemyTargetUid) {
+          centerEnemyEntry = validEnemyTargets.find(t => t?.card?.uid === this._hoveredEnemyTargetUid) || null;
+        }
+        if (!centerEnemyEntry) {
+          const meleeTargets = validEnemyTargets.filter(t => t.rowKey === 'melee');
+          const pool = meleeTargets.length > 0 ? meleeTargets : validEnemyTargets;
+          centerEnemyEntry = pool[Math.floor((pool.length - 1) / 2)] || null;
         }
       }
 
-      const boostableAllies = this.getBoostableAlliesFor(attacker, activeTeam);
-      const allyTarget = boostableAllies.length > 0
-        ? boostableAllies[Math.floor((boostableAllies.length - 1) / 2)]
-        : null;
+      let enemyCards = [];
+      if (centerEnemyEntry?.card) {
+        if (isAdjacentAttack && (centerEnemyEntry.rowKey === 'melee' || centerEnemyEntry.rowKey === 'ranged')) {
+          const oppTeam = activeTeam === 1 ? 2 : 1;
+          const rowArr = this.state.players?.[oppTeam]?.rows?.[centerEnemyEntry.rowKey] || [];
+          const idx = rowArr.indexOf(centerEnemyEntry.card);
+          enemyCards = idx !== -1
+            ? [rowArr[idx - 1], rowArr[idx], rowArr[idx + 1]].filter(Boolean)
+            : [centerEnemyEntry.card];
+        } else {
+          enemyCards = [centerEnemyEntry.card];
+        }
+      }
 
-      if (!enemyTarget && !allyTarget) return;
+      if (enemyCards.length === 0 && !allyTarget) return;
 
-      const from = this.getBattlefieldCardMetrics(attacker.uid);
+      const from = this.getBattlefieldCardMetrics(originCard.uid);
       if (!from) return;
 
-      const enemyTo = enemyTarget ? this.getBattlefieldCardMetrics(enemyTarget.uid) : null;
+      const enemyMetrics = enemyCards
+        .map(c => ({ card: c, metrics: this.getBattlefieldCardMetrics(c.uid) }))
+        .filter(item => Boolean(item.metrics));
       const allyTo = allyTarget ? this.getBattlefieldCardMetrics(allyTarget.uid) : null;
-      if (!enemyTo && !allyTo) return;
+      if (enemyMetrics.length === 0 && !allyTo) return;
 
       const svgNS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(svgNS, 'svg');
@@ -1975,7 +2933,15 @@
         return true;
       };
 
-      const drewEnemy = enemyTo ? appendTargetLine(enemyTo, false) : false;
+      let drewEnemy = false;
+      enemyMetrics.forEach(({ card, metrics }) => {
+        if (appendTargetLine(metrics, false)) {
+          drewEnemy = true;
+          if (isAdjacentAttack && enemyMetrics.length > 1) {
+            from.battlefield.querySelector(`.gwent-card[data-uid="${card.uid}"]`)?.classList.add('adjacent-splash-preview');
+          }
+        }
+      });
       const drewAlly = allyTo ? appendTargetLine(allyTo, true) : false;
       if (!drewEnemy && !drewAlly) return;
 
@@ -2112,6 +3078,14 @@
       if (this._simSummoningSickness) {
         card.attackedThisTurn = true;
       }
+      if (targetRow === 'melee' && player.meleeIceStormActiveThisTurn) {
+        card.isFrozenThisTurn = true;
+        card.attackedThisTurn = true;
+      }
+      if (targetRow === 'ranged' && player.rangedSmokeScreenActiveThisTurn) {
+        card.isSmokedThisTurn = true;
+        card.attackedThisTurn = true;
+      }
       if (typeof insertIndex === 'number' && !Number.isNaN(insertIndex)) {
         const clampedIdx = Math.max(0, Math.min(player.rows[targetRow].length, insertIndex));
         player.rows[targetRow].splice(clampedIdx, 0, card);
@@ -2132,6 +3106,37 @@
 
       // Resolve Card Ability
       this.resolveCardAbility(team, card, targetRow, prePlayMyScore, prePlayOppScore, alliesOnBoardBefore);
+
+      // Apply Soul Recall bonus deploy armor & Commander deploy passives
+      if (card.bonusDeployArmor > 0) {
+        card.armor = (card.armor || 0) + card.bonusDeployArmor;
+        card.bonusDeployArmor = 0;
+      }
+      const cmdId = player.commanderId;
+      if (cmdId === 'cmd_warden_oakhaven' && !player.firstUnitPlayedThisRound) {
+        player.firstUnitPlayedThisRound = true;
+        card.armor = (card.armor || 0) + 2;
+        this.log(`🛡️ Warden of Oakhaven: ${card.name} gained +2 Armor on deploy!`, logType);
+      } else if (cmdId === 'cmd_tidecaller_sovereign' && targetRow === 'ranged') {
+        card.armor = (card.armor || 0) + 2;
+        this.log(`🌊 Tidecaller Sovereign: ${card.name} entered Ranged with +2 Armor!`, logType);
+      } else if (cmdId === 'cmd_alpha_packmaster') {
+        const allyMatch = (player.rows[targetRow] || []).find(c => c.uid !== card.uid && c.role === card.role);
+        if (allyMatch) {
+          card.power += 1;
+          card.armor = (card.armor || 0) + 1;
+          allyMatch.power += 1;
+          allyMatch.armor = (allyMatch.armor || 0) + 1;
+          this.log(`🐺 Alpha Packmaster: ${card.name} & ${allyMatch.name} gained +1 Power & +1 Armor!`, logType);
+        }
+      }
+
+      // Trigger opponent's armed deploy Trap (e.g., Dampening Rune)
+      this.checkAndTriggerTrap(oppTeam, 'on_enemy_deploy', {
+        deployedCard: card,
+        deployedTeam: team,
+        targetRow
+      });
 
       if (team === 1 && this.tutorialState?.active && this.tutorialState.step === 2) {
         this.advanceTutorialStep();
@@ -2225,8 +3230,28 @@
       document.body.appendChild(overlay);
     }
 
-    promptEnemyTargetChoice({ team, logType, sourceName, title, subtitle = null, skipLog = null, accentColor = '#38bdf8', candidates = [], onSelect }) {
+    promptEnemyTargetChoice({ team, logType, sourceCard = null, sourceName, adjacentSplash = false, title, subtitle = null, skipLog = null, accentColor = '#38bdf8', candidates = [], onSelect }) {
       if (!this.state || !Array.isArray(candidates) || candidates.length === 0) return;
+
+      if (adjacentSplash && sourceCard) {
+        this._hoveredEnemyTargetUid = null;
+        this.state.pendingTargetMode = {
+          kind: 'adjacent_attack',
+          team,
+          targetType: 'enemy',
+          sourceCard,
+          sourceName,
+          title,
+          subtitle,
+          skipLog,
+          accentColor,
+          candidates,
+          onSelect
+        };
+        this.log(`🎯 ${title || sourceName}: Hover an enemy on the board to see all 3 cards hit, click to strike (or click ${sourceName} to skip).`, logType);
+        this.render();
+        return;
+      }
 
       this.state.pendingOptionalPlay = true;
       document.getElementById('gwent-optional-play-modal')?.remove();
@@ -2390,7 +3415,7 @@
       }
 
       const battlefield = document.getElementById('gwent-battlefield');
-      const tgtEl = battlefield?.querySelector(`.gwent-card[data-uid="${targetCard.uid}"]`);
+      const tgtEl = battlefield?.querySelector(`.gwent-card[data-uid="${targetCard.uid}"], .gwent-cmd-slot[data-uid="${targetCard.uid}"]`);
 
       if (amount > 0 && targetCard.shield) {
         targetCard.shield = false;
@@ -2407,7 +3432,53 @@
         }
         window.soundFX?.playShieldBreak?.();
         this.log(`🔰 ${targetCard.name}'s Shield absorbed the damage and shattered!`, 'system');
+        if (this.state?.players?.[ownerTeam]?.commanderId === 'cmd_ironclad_artificer') {
+          targetCard.armor = (targetCard.armor || 0) + 2;
+          targetCard.power += 1;
+          this.log(`⚙️ Ironclad Artificer: ${targetCard.name} gained +2 Armor & +1 Power from shattered Shield!`, ownerTeam === 1 ? 'team1' : 'team2');
+          if (this.state.players[ownerTeam]?.commanderCard) {
+            this.showTriggeredCardReveal(this.state.players[ownerTeam].commanderCard, {
+              badge: '⚙️ REACTIVE PLATING',
+              team: ownerTeam,
+              summary: `${targetCard.name} gained +2 Armor & +1 Power from shattered Shield!`,
+              durationMs: 3100
+            });
+          }
+        }
         return;
+      }
+
+      // King Asamoah — Royal Intercept: once per round, intercept lethal damage to an allied unit
+      if (
+        rowKey !== 'commander' &&
+        amount > 0 &&
+        !(targetCard.armor > 0) &&
+        (targetCard.power - amount) <= 0
+      ) {
+        const owner = this.state?.players?.[ownerTeam];
+        if (
+          owner &&
+          owner.commanderId === 'cmd_king_asamoah' &&
+          owner.commanderCard &&
+          owner.commanderCard.power > 0 &&
+          !owner.commanderUsedThisRound
+        ) {
+          owner.commanderUsedThisRound = true;
+          const interceptDmg = Math.max(1, Math.floor(amount / 2));
+          targetCard.armor = (targetCard.armor || 0) + 1;
+          this.log(
+            `🦍 Royal Intercept! King Asamoah absorbed ${interceptDmg} damage (half of ${amount}) to save ${targetCard.name} and granted it +1 Armor!`,
+            ownerTeam === 1 ? 'team1' : 'team2'
+          );
+          this.showTriggeredCardReveal(owner.commanderCard, {
+            badge: '🦍 ROYAL INTERCEPT',
+            team: ownerTeam,
+            summary: `Took ${interceptDmg} damage (half of ${amount}) to save ${targetCard.name} & granted +1 Armor!`,
+            durationMs: 3600
+          });
+          this.damageUnit(owner.commanderCard, interceptDmg, ownerTeam, 'commander', true);
+          return;
+        }
       }
 
       if (battlefield && tgtEl) {
@@ -2432,6 +3503,16 @@
         targetCard.power = Math.max(0, targetCard.power - amount);
       }
       if (targetCard.power <= 0) {
+        if (rowKey === 'commander') {
+          window.soundFX?.playDefeat?.();
+          const ownerName = this.state.players[ownerTeam]?.name || `Player ${ownerTeam}`;
+          const winningTeam = ownerTeam === 1 ? 2 : 1;
+          const winnerName = this.state.players[winningTeam]?.name || `Player ${winningTeam}`;
+          this._simCommanderKoWinner = winningTeam;
+          this.log(`👑💀 ${ownerName}'s Commander (${targetCard.name}) was defeated! ${winnerName} wins the match immediately!`, 'system');
+          this.finishMatch(winningTeam);
+          return;
+        }
         const rowArr = this.state.players[ownerTeam].rows[rowKey];
         const i = rowArr.indexOf(targetCard);
         if (i !== -1) rowArr.splice(i, 1);
@@ -2463,6 +3544,42 @@
             }
           }
           this.log(`🦇 ${targetCard.name} split into ${count} Vampire Bats (${spawnPower} Base Power each)!`, ownerTeam === 1 ? 'team1' : 'team2');
+        }
+
+        const owner = this.state.players[ownerTeam];
+        if (
+          owner &&
+          owner.commanderId === 'cmd_hydra' &&
+          owner.commanderCard &&
+          owner.commanderCard.power > 0 &&
+          !owner.commanderUsedThisRound
+        ) {
+          owner.commanderUsedThisRound = true;
+          const insertAt = i !== -1 ? i : rowArr.length;
+          for (let h = 0; h < 2; h++) {
+            const headToken = this.createCardInstance(
+              'hydra_head_token',
+              `hydra_head_${Date.now()}_${h}_${Math.random().toString(36).slice(2, 5)}`
+            );
+            if (headToken) {
+              headToken.power = 1;
+              headToken.basePower = 1;
+              headToken.armor = 0;
+              headToken.isToken = true;
+              rowArr.splice(insertAt + h, 0, headToken);
+            }
+          }
+          window.soundFX?.playElementAttack?.('water');
+          this.log(
+            `🐍 Sever & Regrow! Hydra summoned 2 Hydra Head tokens (1 Power / 0 Armor) onto ${ROW_LABELS[rowKey] || rowKey}!`,
+            ownerTeam === 1 ? 'team1' : 'team2'
+          );
+          this.showTriggeredCardReveal(owner.commanderCard, {
+            badge: '🐍 SEVER & REGROW',
+            team: ownerTeam,
+            summary: `Summoned 2 Hydra Head tokens (1 Power / 0 Armor) onto ${ROW_LABELS[rowKey] || rowKey}!`,
+            durationMs: 3600
+          });
         }
       }
     }
@@ -2658,6 +3775,11 @@
       this.hideAbilityPopup();
       window.soundFX?.playMove?.();
       this.log(`🏳️ ${player.name} passed Round ${this.state.round}.`, team === 1 ? 'team1' : 'team2');
+      this.checkAndTriggerTrap(team === 1 ? 2 : 1, 'on_enemy_pass', { passedTeam: team });
+      if (this.isMatchOver) {
+        this.render();
+        return;
+      }
 
       this.render();
       this.advanceTurn();
@@ -2671,25 +3793,49 @@
       if (this.state.players[finishedTeam] && !this.state.players[finishedTeam].passed) {
         this.applyTurnEndBoardPassives(finishedTeam);
       }
+      // Arm face-down Traps as soon as the setter ends their turn (ready to protect on opponent's turn)
+      const finishedSlot = this.state.players[finishedTeam]?.spellTrapSlot;
+      if (finishedSlot && !finishedSlot.armed && finishedSlot.card?.cardType === 'trap') {
+        finishedSlot.armed = true;
+      }
       if (this.state.players[finishedTeam]) {
         this.state.players[finishedTeam].turnsThisRound = (this.state.players[finishedTeam].turnsThisRound || 0) + 1;
+        this.state.players[finishedTeam].meleeIceStormActiveThisTurn = false;
+        this.state.players[finishedTeam].rangedSmokeScreenActiveThisTurn = false;
       }
 
       // Auto-pass when a player has no placeable cards left (preserving remaining board attacks/abilities if turn just passed to them)
-      const hasPlaceableHandCard = (teamNum) => (this.state.players[teamNum]?.hand || []).some(
-        c => c && (c.row === 'agile' || c.row === 'melee' || c.row === 'ranged')
-      );
+      const hasPlaceableHandCard = (teamNum) => {
+        const tp = this.state.players[teamNum];
+        return (tp?.hand || []).some(c =>
+          c && (
+            c.row === 'agile' || c.row === 'melee' || c.row === 'ranged' ||
+            ((c.cardType === 'spell' || c.cardType === 'trap') && !tp.spellTrapSlot) ||
+            (c.cardType === 'commander' && !tp.commanderId)
+          )
+        );
+      };
       let autoPassedName = null;
       if (!p1.passed && !hasPlaceableHandCard(1) && (finishedTeam === 1 || !this.hasReadyAttackers(1))) {
         p1.passed = true;
         autoPassedName = p1.name;
         this.log(`🏳️ ${p1.name} has no cards left and passes automatically.`, 'team1');
+        this.checkAndTriggerTrap(2, 'on_enemy_pass', { passedTeam: 1 });
+        if (this.isMatchOver) {
+          this.render();
+          return;
+        }
       }
       const p2CanActBeforePass = this.gameMode === '2p' && finishedTeam !== 2 && this.hasReadyAttackers(2);
       if (!p2.passed && !hasPlaceableHandCard(2) && !p2CanActBeforePass) {
         p2.passed = true;
         autoPassedName = p2.name;
         this.log(`🏳️ ${p2.name} has no cards left and passes automatically.`, 'team2');
+        this.checkAndTriggerTrap(1, 'on_enemy_pass', { passedTeam: 2 });
+        if (this.isMatchOver) {
+          this.render();
+          return;
+        }
       }
 
       if (p1.passed && p2.passed) {
@@ -2714,6 +3860,11 @@
 
       // Reset per-turn attack & card-play state for the active player's new turn
       this.resetTurnAttackFlags(this.state.turnTeam);
+      const nextSlot = this.state.players[this.state.turnTeam]?.spellTrapSlot;
+      if (nextSlot && !nextSlot.armed && nextSlot.card?.cardType === 'spell') {
+        nextSlot.armed = true;
+        this.log(`✨ ${this.state.players[this.state.turnTeam].name}'s ${nextSlot.card.name} is now armed and ready to cast!`, this.state.turnTeam === 1 ? 'team1' : 'team2');
+      }
       this.applyTurnStartBoardPassives(this.state.turnTeam);
       this.state.selectedHandUid = null;
       this.state.selectedAttackerUid = null;
@@ -2911,6 +4062,12 @@
         const p = this.state.players[team];
         p.passed = false;
         p.turnsThisRound = 0;
+        p.commanderUsedThisRound = false;
+        p.firstUnitPlayedThisRound = false;
+        p.meleeIceStormTurns = 0;
+        p.meleeIceStormActiveThisTurn = false;
+        p.rangedSmokeScreenTurns = 0;
+        p.rangedSmokeScreenActiveThisTurn = false;
 
         // Move non-resilient board cards to graveyard; keep resilient cards on the battlefield
         ['melee', 'ranged'].forEach(rk => {
@@ -2943,6 +4100,12 @@
             p.phoenixReborn = true;
             p.rows.ranged.push(phx);
             this.log(`🔥 ${p.name}'s Phoenix rose from the Graveyard onto Ranged with 4 Power!`, team === 1 ? 'team1' : 'team2');
+            this.showTriggeredCardReveal(phx, {
+              badge: '🔥 REBORN',
+              team,
+              summary: 'Rose automatically from the Graveyard onto Ranged with 4 Power!',
+              durationMs: 3400
+            });
           }
         }
 
@@ -2993,6 +4156,7 @@
       if (!me || me.gems < 2 || me.hand.length !== 1) return false;
 
       const lastCard = me.hand[0];
+      if (!lastCard || lastCard.row === 'spell_trap' || lastCard.row === 'commander') return false;
       const candidateRows = lastCard.row === 'agile' ? ['melee', 'ranged'] : [lastCard.row];
       let bestEst = -Infinity;
       candidateRows.forEach(rk => {
@@ -3030,12 +4194,61 @@
       return (myScore + bestEst + boardSwing) <= oppScore;
     }
 
+    runAiSpellTrapAndCommander(team) {
+      if (!this.state || this.isMatchOver) return;
+      const oppTeam = team === 1 ? 2 : 1;
+      const me = this.state.players?.[team];
+      if (!me || me.passed) return;
+
+      // 0. Deploy Commander card from hand if drawn & Commander Slot is empty
+      if (this.canDeployCommander(team)) {
+        const cmdCard = (me.hand || []).find(c => c && c.cardType === 'commander');
+        if (cmdCard) this.deployCommanderCard(team, cmdCard.uid);
+      }
+
+      // 1. Cast armed Spell if ready and beneficial
+      if (this.isArmedSpellReady(team)) {
+        const spell = me.spellTrapSlot?.card;
+        if (spell?.targetMode === 'ally') {
+          const allies = this.getAllBoardCards(team).sort((a, b) => (b.power || 0) - (a.power || 0));
+          if (allies[0]) this.executeSpellEffect(team, team, allies[0]);
+        } else if (spell?.targetMode === 'enemy') {
+          const enemies = this.getAllBoardCards(oppTeam).filter(c => !(c.frozenTurns > 0)).sort((a, b) => (b.power || 0) - (a.power || 0));
+          if (enemies[0]) this.executeSpellEffect(team, oppTeam, enemies[0]);
+        } else {
+          this.executeSpellEffect(team, null, null);
+        }
+      }
+
+      // 2. Use Commander active if ready
+      if (this.isCommanderActiveReady(team)) {
+        const cmd = CardReg.getCommander(me.commanderId);
+        if (cmd?.targetMode === 'ally') {
+          const allies = this.getAllBoardCards(team).sort((a, b) => (b.power || 0) - (a.power || 0));
+          const target = allies.find(c => cmd.id !== 'cmd_warden_oakhaven' || !c.shield) || allies[0];
+          if (target) this.executeCommanderEffect(team, team, target);
+        } else if (cmd?.targetMode === 'enemy') {
+          const enemies = this.getAllBoardCards(oppTeam).filter(c => !(c.frozenTurns > 0)).sort((a, b) => (b.power || 0) - (a.power || 0));
+          if (enemies[0]) this.executeCommanderEffect(team, oppTeam, enemies[0]);
+        } else {
+          this.executeCommanderEffect(team, null, null);
+        }
+      }
+
+      // 3. Set a face-down Spell or Trap if slot is empty
+      if (this.canSetAnySpellTrap(team)) {
+        const stCard = (me.hand || []).find(c => c && (c.cardType === 'trap' || c.cardType === 'spell'));
+        if (stCard) this.setSpellTrapCard(team, stCard.uid);
+      }
+    }
+
     runAiTurn() {
       if (this.isMatchOver || !this.state || this.state.turnTeam !== 2) return;
       const p1 = this.state.players[1];
       const p2 = this.state.players[2];
 
       if (p2.hand.length === 0) {
+        this.runAiSpellTrapAndCommander(2);
         this.passRound(2);
         return;
       }
@@ -3067,11 +4280,12 @@
         return;
       }
 
-      // 4. Pick best card & row
+      // 4. Pick best unit card & row
       let bestChoice = null;
       let bestValue = -999;
 
-      p2.hand.forEach(card => {
+      const unitHand = p2.hand.filter(c => c && c.row !== 'spell_trap' && c.row !== 'commander');
+      unitHand.forEach(card => {
         const candidateRows = card.row === 'agile' ? ['melee', 'ranged'] : [card.row];
         candidateRows.forEach(rk => {
           const est = CardReg.estimateCardValue(card, rk, {
@@ -3100,12 +4314,22 @@
       });
 
       if (!bestChoice) {
-        // Fallback: if opponent passed and no single card can catch up, pass
+        // If AI only holds Spell/Trap cards (no units), set one & finish or pass
+        if (unitHand.length === 0) {
+          this.runAiSpellTrapAndCommander(2);
+          if (this.isMatchOver || !this.state || this.state.turnTeam !== 2) return;
+          if (p1.passed && this.getTotalScore(2) <= oppScore) {
+            this.passRound(2);
+            return;
+          }
+          this.runAiAttacksAndEnd();
+          return;
+        }
         if (p1.passed) {
           this.passRound(2);
           return;
         }
-        const fallback = p2.hand[0];
+        const fallback = unitHand[0];
         bestChoice = { card: fallback, row: fallback.row === 'agile' ? 'melee' : fallback.row };
       }
 
@@ -3114,6 +4338,7 @@
       const aiDelay = Math.max(950, (this._pendingDeployAnimUntil || 0) - Date.now() + 220);
       this.aiTimeout = setTimeout(() => {
         if (this.isMatchOver || !this.state || this.state.turnTeam !== 2) return;
+        this.runAiSpellTrapAndCommander(2);
         this.runAiAttacksAndEnd();
       }, aiDelay);
     }
@@ -3256,7 +4481,8 @@
       let bestChoice = null;
       let bestValue = -999;
 
-      me.hand.forEach(card => {
+      const unitHandSync = me.hand.filter(c => c && c.row !== 'spell_trap' && c.row !== 'commander');
+      unitHandSync.forEach(card => {
         const candidateRows = card.row === 'agile' ? ['melee', 'ranged'] : [card.row];
         candidateRows.forEach(rk => {
           const est = CardReg.estimateCardValue(card, rk, {
@@ -3284,11 +4510,19 @@
       });
 
       if (!bestChoice) {
+        if (unitHandSync.length === 0) {
+          this.runAiSpellTrapAndCommander(team);
+          this._runAiBoardActionsSync(team, oppTeam);
+          if (!this.isMatchOver && this.state.turnTeam === team && !me.passed) {
+            this.advanceTurn();
+          }
+          return;
+        }
         if (opp.passed) {
           this.passRound(team);
           return;
         }
-        const fallback = me.hand[0];
+        const fallback = unitHandSync[0];
         bestChoice = { card: fallback, row: fallback.row === 'agile' ? 'melee' : fallback.row };
       }
 
@@ -3301,6 +4535,7 @@
       }
 
       this.playCardToRow(team, bestChoice.card.uid, bestChoice.row);
+      this.runAiSpellTrapAndCommander(team);
       this._runAiBoardActionsSync(team, oppTeam);
 
       if (!this.isMatchOver && this.state.turnTeam === team && !me.passed) {
@@ -3343,7 +4578,7 @@
     /**
      * Runs a complete Best-of-3 AI vs AI match synchronously and returns telemetry.
      */
-    simulateMatch({ deck1 = null, deck2 = null, name1 = 'P1 AI', name2 = 'P2 AI', starterTeam = null, passProfile1 = 'standard', passProfile2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7 } = {}) {
+    simulateMatch({ deck1 = null, deck2 = null, name1 = 'P1 AI', name2 = 'P2 AI', starterTeam = null, passProfile1 = 'standard', passProfile2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7, commander1 = 'random', commander2 = 'random', includeSpecials = true } = {}) {
       this.headless = true;
       this.gameMode = 'sim';
       this.isMatchOver = false;
@@ -3351,6 +4586,7 @@
       this._simRoundScores = [];
       this._simCardsPlayed = [];
       this._simPassEvents = [];
+      this._simCommanderKoWinner = null;
       this._simPassProfiles = { 1: passProfile1, 2: passProfile2 };
       this._simSummoningSickness = Boolean(summoningSickness);
       this._simPrevLoserDraw3 = Boolean(prevLoserDraw3);
@@ -3361,6 +4597,43 @@
 
       const p1Deck = this.buildDeck([], deck1);
       const p2Deck = this.buildDeck([], deck2);
+
+      const allCmds = Object.values(CardReg.COMMANDERS || {});
+      const pickOne = (arr) => arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : null;
+      const resolveCmdDef = (opt) => {
+        if (!opt || opt === 'none') return null;
+        if (opt === 'random') return pickOne(allCmds);
+        return CardReg.COMMANDERS?.[opt] || null;
+      };
+      const p1CmdDef = resolveCmdDef(commander1);
+      const p2CmdDef = resolveCmdDef(commander2);
+      const p1CmdCard = p1CmdDef ? this.createCommanderInstance(p1CmdDef.id, `sim_p1_cmd_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`) : null;
+      const p2CmdCard = p2CmdDef ? this.createCommanderInstance(p2CmdDef.id, `sim_p2_cmd_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`) : null;
+
+      if (includeSpecials) {
+        const allST = Object.values(CardReg.SPELL_TRAP_CARDS || {});
+        const spellPool = allST.filter(c => c.cardType === 'spell');
+        const trapPool = allST.filter(c => c.cardType === 'trap');
+        const seedSimSpecials = (deck, tag) => {
+          const spell = pickOne(spellPool);
+          const trap = pickOne(trapPool);
+          const extras = [
+            spell ? this.createSpellTrapInstance(spell.id, `sim_${tag}_sp_${Math.random().toString(36).slice(2, 6)}`) : null,
+            trap ? this.createSpellTrapInstance(trap.id, `sim_${tag}_tr_${Math.random().toString(36).slice(2, 6)}`) : null
+          ].filter(Boolean);
+          for (let k = 0; k < extras.length && deck.length > 0; k++) {
+            deck.pop();
+          }
+          deck.push(...extras);
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+          }
+        };
+        seedSimSpecials(p1Deck, 'p1');
+        seedSimSpecials(p2Deck, 'p2');
+      }
+
       const p1DeckIds = p1Deck.map(c => c.id);
       const p2DeckIds = p2Deck.map(c => c.id);
 
@@ -3370,13 +4643,23 @@
       const firstTeam = (starterTeam === 1 || starterTeam === 2) ? starterTeam : (Math.random() < 0.5 ? 1 : 2);
       this._simLastRoundStarter = firstTeam;
 
+      clearTimeout(this._mulliganRevealTimer);
+      clearTimeout(this._mulliganReturnTimer);
+      clearTimeout(this._mulliganRetreatTimer);
+
       this.state = {
         round: 1,
         turnTeam: firstTeam,
         mulliganActive: false,
         mulliganLeft: 0,
         mulliganSelectedUids: [],
+        mulliganRevealing: false,
+        mulliganReturning: false,
+        mulliganRevealedUids: [],
+        mulliganRetreating: false,
         playedCardThisTurn: false,
+        setSpellTrapThisTurn: false,
+        pendingTargetMode: null,
         selectedHandUid: null,
         selectedAttackerUid: null,
         inspectedCard: null,
@@ -3387,6 +4670,17 @@
             roundWins: 0,
             passed: false,
             turnsThisRound: 0,
+            commanderId: p1CmdCard ? p1CmdCard.id : null,
+            commanderCard: p1CmdCard,
+            commanderUsedThisRound: false,
+            commanderUsedThisMatch: false,
+            firstUnitPlayedThisRound: false,
+            spellTrapSlot: null,
+            _usedSpecialCards: [],
+            meleeIceStormTurns: 0,
+            meleeIceStormActiveThisTurn: false,
+            rangedSmokeScreenTurns: 0,
+            rangedSmokeScreenActiveThisTurn: false,
             deck: p1Deck,
             hand: p1Hand,
             graveyard: [],
@@ -3399,6 +4693,17 @@
             roundWins: 0,
             passed: false,
             turnsThisRound: 0,
+            commanderId: p2CmdCard ? p2CmdCard.id : null,
+            commanderCard: p2CmdCard,
+            commanderUsedThisRound: false,
+            commanderUsedThisMatch: false,
+            firstUnitPlayedThisRound: false,
+            spellTrapSlot: null,
+            _usedSpecialCards: [],
+            meleeIceStormTurns: 0,
+            meleeIceStormActiveThisTurn: false,
+            rangedSmokeScreenTurns: 0,
+            rangedSmokeScreenActiveThisTurn: false,
             deck: p2Deck,
             hand: p2Hand,
             graveyard: [],
@@ -3430,6 +4735,9 @@
         roundScores: this._simRoundScores,
         p1Gems: this.state.players[1].gems,
         p2Gems: this.state.players[2].gems,
+        p1CommanderId: p1CmdCard ? p1CmdCard.id : null,
+        p2CommanderId: p2CmdCard ? p2CmdCard.id : null,
+        commanderKoWin: Boolean(this._simCommanderKoWinner),
         p1DeckIds,
         p2DeckIds,
         cardsPlayed: this._simCardsPlayed,
@@ -3659,49 +4967,104 @@
         }
       }
 
-      if (!this.currentChallenger?.isTutorial && this.gameMode === 'ai' && this.overworld) {
-        if (isPlayerVictory) {
-          this.overworld.wins = (this.overworld.wins || 0) + 1;
-        } else {
-          this.overworld.losses = (this.overworld.losses || 0) + 1;
+      if (!this.currentChallenger?.isTutorial && this.gameMode === 'ai') {
+        if (this.overworld) {
+          if (isPlayerVictory) {
+            this.overworld.wins = (this.overworld.wins || 0) + 1;
+          } else {
+            this.overworld.losses = (this.overworld.losses || 0) + 1;
+          }
         }
-        if (!this._wearAppliedThisMatch && window.MythosCardGrading?.applyWear && Array.isArray(this.overworld.playingDeck)) {
+        if (!this._wearAppliedThisMatch && window.MythosCardGrading?.applyWear) {
           this._wearAppliedThisMatch = true;
-          const sleeveTier = this.overworld.deckSleeveTier || 'none';
-          const allP1Cards = [
+          const sleeveTier = this.overworld?.deckSleeveTier || 'none';
+          const wornNames = [];
+          let hasAnyUnsleeved = false;
+
+          if (Array.isArray(this.overworld?.playingDeck)) {
+            const allP1Cards = [
+              ...(p1.deck || []),
+              ...(p1.hand || []),
+              ...(p1.graveyard || []),
+              ...(p1.rows?.melee || []),
+              ...(p1.rows?.ranged || []),
+              ...(p1.rows?.siege || [])
+            ];
+            for (const bc of allP1Cards) {
+              if (!Number.isInteger(bc?.deckIndex)) continue;
+              const deckEntry = this.overworld.playingDeck[bc.deckIndex];
+              if (!deckEntry || !deckEntry.condition) continue;
+              const cardSleeveTier = deckEntry.condition.sleeveTier || sleeveTier || 'none';
+              if (!deckEntry.condition.isGraded && cardSleeveTier === 'none') {
+                hasAnyUnsleeved = true;
+              }
+              const res = window.MythosCardGrading.applyWear(
+                deckEntry.condition,
+                bc._playedInMatch ? 'duel_played' : 'duel_deck',
+                cardSleeveTier
+              );
+              if (res?.damaged) {
+                wornNames.push(`${bc.name} (${res.summary})`);
+              }
+            }
+          }
+
+          if (p1?.commanderCard?.condition) {
+            const cmdCard = p1.commanderCard;
+            const cmdSleeveTier = cmdCard.condition.sleeveTier || sleeveTier || 'none';
+            if (!cmdCard.condition.isGraded && cmdSleeveTier === 'none') {
+              hasAnyUnsleeved = true;
+            }
+            const cmdRes = window.MythosCardGrading.applyWear(
+              cmdCard.condition,
+              'duel_played',
+              cmdSleeveTier
+            );
+            this.saveCommanderCondition(cmdCard.id, cmdCard.condition);
+            if (cmdRes?.damaged) {
+              wornNames.push(`${cmdCard.name} (${cmdRes.summary})`);
+            }
+          }
+
+          const seenSpecialUids = new Set();
+          const p1SpecialCards = [
             ...(p1.deck || []),
             ...(p1.hand || []),
             ...(p1.graveyard || []),
-            ...(p1.rows?.melee || []),
-            ...(p1.rows?.ranged || []),
-            ...(p1.rows?.siege || [])
-          ];
-          const wornNames = [];
-          for (const bc of allP1Cards) {
-            if (!Number.isInteger(bc?.deckIndex)) continue;
-            const deckEntry = this.overworld.playingDeck[bc.deckIndex];
-            if (!deckEntry || !deckEntry.condition) continue;
-            const cardSleeveTier = deckEntry.condition.sleeveTier || sleeveTier || 'none';
-            const res = window.MythosCardGrading.applyWear(
-              deckEntry.condition,
-              bc._playedInMatch ? 'duel_played' : 'duel_deck',
-              cardSleeveTier
+            ...(p1._usedSpecialCards || []),
+            ...(p1.spellTrapSlot?.card ? [p1.spellTrapSlot.card] : [])
+          ].filter(c => {
+            if (!c || (c.cardType !== 'trap' && c.cardType !== 'spell') || !c.condition) return false;
+            if (seenSpecialUids.has(c.uid)) return false;
+            seenSpecialUids.add(c.uid);
+            return true;
+          });
+          for (const stCard of p1SpecialCards) {
+            const stSleeveTier = stCard.condition.sleeveTier || sleeveTier || 'none';
+            if (!stCard.condition.isGraded && stSleeveTier === 'none') {
+              hasAnyUnsleeved = true;
+            }
+            const wasPlayed = Boolean(stCard._playedInMatch || p1.spellTrapSlot?.card?.uid === stCard.uid);
+            const stRes = window.MythosCardGrading.applyWear(
+              stCard.condition,
+              wasPlayed ? 'duel_played' : 'duel_deck',
+              stSleeveTier
             );
-            if (res?.damaged) {
-              wornNames.push(`${bc.name} (${res.summary})`);
+            this.saveCommanderCondition(stCard.id, stCard.condition);
+            if (stRes?.damaged) {
+              wornNames.push(`${stCard.name} (${stRes.summary})`);
             }
           }
+
           if (wornNames.length > 0 && msgEl) {
-            const hasAnyUnsleeved = allP1Cards.some(bc => {
-              const entry = Number.isInteger(bc?.deckIndex) ? this.overworld.playingDeck[bc.deckIndex] : null;
-              return entry?.condition && !entry.condition.isGraded && (!entry.condition.sleeveTier || entry.condition.sleeveTier === 'none') && sleeveTier === 'none';
-            });
             const sleeveHint = hasAnyUnsleeved ? ' • Tip: sleeve cards with Pro Sleeves ($0.50) or Pro Matte ($1.00)!' : '';
             msgEl.innerHTML += `<div style="margin-top: 10px; padding: 8px 12px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.45); border-radius: 9px; font-size: 12px; color: #fecaca;">⚠️ <b>Play Wear:</b> ${wornNames.slice(0, 3).join(', ')}${wornNames.length > 3 ? ` +${wornNames.length - 3} more` : ''}${sleeveHint}</div>`;
           }
         }
-        this.overworld.saveWorldData?.(this.overworld.draftAppearance);
-        this.overworld.refreshIntroScreen?.();
+        if (this.overworld) {
+          this.overworld.saveWorldData?.(this.overworld.draftAppearance);
+          this.overworld.refreshIntroScreen?.();
+        }
       }
 
       this.elWinnerModal?.classList.remove('hidden');
@@ -3898,6 +5261,7 @@
       this.renderGems('gwent-p1-gems', p1.gems);
       this.renderGems('gwent-p2-gems', p2.gems);
       this.renderBoardRounds(p1, p2);
+      this.renderCommandWings();
 
       document.getElementById('gwent-round-pill').textContent = `ROUND ${this.state.round} • BEST OF 3`;
       document.getElementById('gwent-center-badge').textContent = `MYTHOS • ROUND ${this.state.round}`;
@@ -3935,12 +5299,23 @@
       const mullBar = document.getElementById('gwent-mulligan-bar');
       const mullSub = document.getElementById('mulligan-sub');
       const mullConfirmBtn = document.getElementById('btn-mulligan-confirm');
+      const mullDoneBtn = document.getElementById('btn-mulligan-done');
       const mullSelectedCount = (this.state.mulliganSelectedUids || []).length;
+      const isMulliganRevealing = Boolean(this.state.mulliganActive && this.state.mulliganRevealing);
       if (mullBar) mullBar.classList.toggle('hidden', !this.state.mulliganActive);
-      if (mullSub) mullSub.innerHTML = `Select up to <b>${this.state.mulliganLeft} card(s)</b> in your hand, then click <b>Mulligan</b> to redraw (or press Ready).`;
+      if (mullSub) {
+        mullSub.innerHTML = isMulliganRevealing
+          ? `✨ <b>New card(s) drawn!</b> Adding them to your hand...`
+          : `Select up to <b>${this.state.mulliganLeft} card(s)</b> in your hand to move them to the center, then click <b>Mulligan</b> (or press Ready).`;
+      }
       if (mullConfirmBtn) {
-        mullConfirmBtn.disabled = !this.state.mulliganActive || mullSelectedCount === 0;
-        mullConfirmBtn.textContent = `🔄 Mulligan (${mullSelectedCount}/${this.state.mulliganLeft})`;
+        mullConfirmBtn.disabled = !this.state.mulliganActive || isMulliganRevealing || mullSelectedCount === 0;
+        mullConfirmBtn.textContent = isMulliganRevealing
+          ? '✨ Drawing...'
+          : `🔄 Mulligan (${mullSelectedCount}/${this.state.mulliganLeft})`;
+      }
+      if (mullDoneBtn) {
+        mullDoneBtn.disabled = isMulliganRevealing;
       }
 
       // Card Inspector
@@ -3978,7 +5353,37 @@
 
           const rowEl = document.getElementById(`row-${team}-${rk}`);
           const isValidDrop = canPlaySelected && team === this.state.turnTeam && (selectedCard.row === 'agile' || selectedCard.row === rk);
-          if (rowEl) rowEl.classList.toggle('valid-drop', Boolean(isValidDrop));
+          const tp = this.state.players[team];
+          const iceTurnsLeft = rk === 'melee'
+            ? ((tp?.meleeIceStormTurns || 0) + (tp?.meleeIceStormActiveThisTurn ? 1 : 0))
+            : 0;
+          const smokeTurnsLeft = rk === 'ranged'
+            ? ((tp?.rangedSmokeScreenTurns || 0) + (tp?.rangedSmokeScreenActiveThisTurn ? 1 : 0))
+            : 0;
+          if (rowEl) {
+            rowEl.classList.toggle('valid-drop', Boolean(isValidDrop));
+            rowEl.classList.toggle('row-ice-storm', iceTurnsLeft > 0);
+            rowEl.classList.toggle('row-smoke-screen', smokeTurnsLeft > 0);
+            rowEl.querySelector('.gwent-row-ice-overlay')?.remove();
+            rowEl.querySelector('.gwent-row-smoke-overlay')?.remove();
+            if (iceTurnsLeft > 0) {
+              const iceOverlay = document.createElement('div');
+              iceOverlay.className = 'gwent-row-ice-overlay';
+              iceOverlay.innerHTML = `${this.buildIceShardCornersHtml('row')}<span class="gwent-row-ice-badge">❄️ ICE STORM • ${iceTurnsLeft}T</span>`;
+              rowEl.appendChild(iceOverlay);
+            }
+            if (smokeTurnsLeft > 0) {
+              const smokeOverlay = document.createElement('div');
+              smokeOverlay.className = 'gwent-row-smoke-overlay';
+              smokeOverlay.innerHTML = `
+                <div class="smoke-plume p1"></div>
+                <div class="smoke-plume p2"></div>
+                <div class="smoke-plume p3"></div>
+                <span class="gwent-row-smoke-badge">🌫️ SMOKE SCREEN • ${smokeTurnsLeft}T</span>
+              `;
+              rowEl.appendChild(smokeOverlay);
+            }
+          }
 
           const cardsEl = document.getElementById(`cards-${team}-${rk}`);
           if (cardsEl) {
@@ -4019,6 +5424,11 @@
         if (this.state.mulliganActive) {
           const selCount = (this.state.mulliganSelectedUids || []).length;
           hintEl.textContent = `Mulligan: Click up to ${this.state.mulliganLeft} cards to select (${selCount} selected), then click Mulligan — or hold click to inspect.`;
+        } else if (this.state.pendingTargetMode) {
+          const pm = this.state.pendingTargetMode;
+          hintEl.textContent = pm.kind === 'adjacent_attack'
+            ? `${pm.title || pm.sourceName}: Hover any enemy card to see all 3 adjacent targets in the attack line, click to strike (or click ${pm.sourceName} to skip).`
+            : `${pm.sourceName}: Click a glowing ${pm.targetType === 'ally' ? 'allied' : 'enemy'} card on the board (or click the slot again to cancel).`;
         } else if (activeAttacker) {
           const boostTargets = this.getBoostableAlliesFor(activeAttacker, this.state.turnTeam);
           const cfg = activeAttacker.boostRoleAbility || {};
@@ -4036,6 +5446,10 @@
             const atkDmg = Math.max(1, activeAttacker.power);
             hintEl.textContent = `⚔️ ${activeAttacker.name} ready (${atkDmg} Dmg): Click a glowing opposing card to attack, or click ${activeAttacker.name} again to cancel.`;
           }
+        } else if (selectedCard && selectedCard.cardType === 'commander') {
+          hintEl.textContent = `Selected ${selectedCard.name} (COMMANDER): Click the Commander Box beside Melee (or click the card again) to place it!`;
+        } else if (selectedCard && (selectedCard.cardType === 'spell' || selectedCard.cardType === 'trap')) {
+          hintEl.textContent = `Selected ${selectedCard.name} (${selectedCard.cardType.toUpperCase()}): Click your Spell/Trap Slot (or click the card again) to set face-down!`;
         } else if (canPlaySelected) {
           hintEl.textContent = `Selected ${selectedCard.name}: Click the left or right side of a board card (or a highlighted ${ROW_LABELS[selectedCard.row]} row) to deploy.`;
         } else if (this.state.playedCardThisTurn) {
@@ -4046,13 +5460,18 @@
           hintEl.textContent = `Click a hand card to play, click a ready board card to attack, or hold click to view details.`;
         }
       }
+      const stagedUids = this.state.mulliganActive
+        ? (this.state.mulliganRevealing ? (this.state.mulliganRevealedUids || []) : (this.state.mulliganSelectedUids || []))
+        : [];
       if (handEl) {
+        handEl.classList.toggle('mulligan-hand-out', Boolean(this.state.mulliganActive));
+        handEl.classList.toggle('mulligan-retreating', Boolean(this.state.mulliganRetreating));
         handEl.innerHTML = '';
         this.state.players[viewingTeam].hand.forEach(c => {
           const el = this.createCardElement(c, false);
           if (c.uid === this.state.selectedHandUid) el.classList.add('selected');
-          if (this.state.mulliganActive && (this.state.mulliganSelectedUids || []).includes(c.uid)) {
-            el.classList.add('mulligan-selected');
+          if (this.state.mulliganActive && stagedUids.includes(c.uid)) {
+            el.classList.add('mulligan-in-center');
           }
           el.addEventListener('click', () => {
             if (el.dataset.longPressTriggered === '1') {
@@ -4065,11 +5484,230 @@
         });
       }
 
+      // Mulligan Center-Screen Stage (selected cards & newly drawn reveal cards)
+      const battlefieldEl = document.getElementById('gwent-battlefield');
+      let mullStage = document.getElementById('gwent-mulligan-stage');
+      if (!mullStage && battlefieldEl) {
+        mullStage = document.createElement('div');
+        mullStage.id = 'gwent-mulligan-stage';
+        mullStage.className = 'gwent-mulligan-stage hidden';
+        battlefieldEl.appendChild(mullStage);
+      }
+      if (mullStage) {
+        const showStage = Boolean(this.state.mulliganActive && stagedUids.length > 0);
+        mullStage.classList.toggle('hidden', !showStage);
+        mullStage.classList.toggle('is-revealing', Boolean(this.state.mulliganRevealing));
+        mullStage.classList.toggle('is-returning', Boolean(this.state.mulliganReturning));
+        mullStage.innerHTML = '';
+        if (showStage) {
+          const banner = document.createElement('div');
+          banner.className = 'mulligan-stage-banner';
+          banner.textContent = this.state.mulliganRevealing
+            ? (stagedUids.length > 1 ? '✨ NEW CARDS DRAWN' : '✨ NEW CARD DRAWN')
+            : '🔄 MULLIGAN QUEUE • Click card to return to hand';
+          mullStage.appendChild(banner);
+
+          const cardsWrap = document.createElement('div');
+          cardsWrap.className = 'mulligan-stage-cards';
+          const p1Hand = this.state.players[1].hand || [];
+          stagedUids.forEach((uid, idx) => {
+            const cardObj = p1Hand.find(c => c.uid === uid);
+            if (!cardObj) return;
+            const stageCard = this.createCardElement(cardObj, false);
+            stageCard.classList.add('mulligan-stage-card');
+            stageCard.style.animationDelay = `${idx * 70}ms`;
+            if (this.state.mulliganRevealing) {
+              stageCard.classList.add('is-new-card');
+            } else {
+              stageCard.title = 'Click to return card to your hand';
+              stageCard.addEventListener('click', () => {
+                if (stageCard.dataset.longPressTriggered === '1') {
+                  delete stageCard.dataset.longPressTriggered;
+                  return;
+                }
+                this.mulliganCard(cardObj.uid);
+              });
+            }
+            cardsWrap.appendChild(stageCard);
+          });
+          mullStage.appendChild(cardsWrap);
+        }
+      }
+
       // Graveyards
       this.renderGraveyard(1);
       this.renderGraveyard(2);
 
       requestAnimationFrame(() => this.renderAttackTargetPreviewLine());
+    }
+
+    renderCommandWings() {
+      if (!this.state || this.headless) return;
+      const hideForTutorial = Boolean(this.tutorialState?.active);
+      [1, 2].forEach(team => {
+        const sideEl = document.querySelector(team === 1 ? '.gwent-side-player' : '.gwent-side-opp');
+        if (!sideEl) return;
+        let wing = sideEl.querySelector('.gwent-side-command-wing');
+        if (!wing) {
+          wing = document.createElement('div');
+          wing.className = `gwent-side-command-wing ${team === 1 ? 'player' : 'opp'}`;
+          sideEl.appendChild(wing);
+        }
+
+        const p = this.state.players[team];
+        if (!p || hideForTutorial) {
+          wing.classList.add('hidden');
+          wing.innerHTML = '';
+          return;
+        }
+        wing.classList.remove('hidden');
+
+        const canControl = !this.isMatchOver && !this.state.mulliganActive && this.state.turnTeam === team && !p.passed && (this.gameMode === '2p' || team === 1);
+        const selectedHand = this.state.selectedHandUid ? p.hand.find(c => c.uid === this.state.selectedHandUid) : null;
+
+        // 1. Commander Box (aligned beside Melee row)
+        const canPlaceSelectedCmd = canControl && !p.commanderId && selectedHand && selectedHand.cardType === 'commander';
+        const cmdBox = document.createElement('div');
+
+        if (!p.commanderId) {
+          cmdBox.className = `gwent-cmd-slot is-empty${canPlaceSelectedCmd ? ' can-deploy' : ''}`;
+          cmdBox.title = canPlaceSelectedCmd
+            ? `Click to place ${selectedHand.name} in Commander Slot`
+            : 'Commander Slot (Draw & play a Commander card from your deck)';
+          cmdBox.innerHTML = `
+            <div class="slot-empty-inner">
+              <div class="slot-empty-icon">👑</div>
+            </div>
+          `;
+          if (canPlaceSelectedCmd) {
+            cmdBox.addEventListener('click', () => this.deployCommanderCard(team, selectedHand.uid));
+          }
+        } else {
+          const cmd = CardReg.getCommander(p.commanderId);
+          const cmdCard = p.commanderCard || this.createCommanderInstance(p.commanderId, `cmd_${team}`, this.getCommanderCondition(p.commanderId, team === 1));
+          p.commanderCard = cmdCard;
+          const cmdUsed = cmd.cooldown === 'match' ? p.commanderUsedThisMatch : p.commanderUsedThisRound;
+          const cmdReady = canControl && this.isCommanderActiveReady(team);
+          const cmdTargeted = this.state.pendingTargetMode?.kind === 'commander' && this.state.pendingTargetMode?.team === team;
+          const exposed = !this.isMatchOver && this.isCommanderTargetable(team);
+          const activeTeam = this.state.turnTeam;
+          const canBeAttackedBySelected = Boolean(
+            !this.isMatchOver &&
+            !this.state.mulliganActive &&
+            team !== activeTeam &&
+            exposed &&
+            this.state.selectedAttackerUid &&
+            (this.gameMode === '2p' || activeTeam === 1) &&
+            this.canTeamAttackThisTurn(activeTeam) &&
+            !this.getAllBoardCards(activeTeam).find(c => c.uid === this.state.selectedAttackerUid)?.attackedThisTurn
+          );
+          const hp = Math.max(0, cmdCard.power ?? cmd.basePower ?? 12);
+          const baseHp = cmdCard.basePower || cmd.basePower || 12;
+          const powerClass = hp > baseHp ? 'boosted' : (hp < baseHp ? 'damaged' : '');
+          const cmdDefensesHtml = (cmdCard.armor > 0 || cmdCard.shield)
+            ? `<div class="gwent-card-defenses">${cmdCard.shield ? '<div class="gwent-card-shield-badge" title="Shield: Ignores next instance of damage">🔰</div>' : ''}${cmdCard.armor > 0 ? `<div class="gwent-card-armor">🛡️${cmdCard.armor}</div>` : ''}</div>`
+            : '';
+          const CG = window.MythosCardGrading;
+          const hasArt = Boolean(cmd.cardImg);
+          const isPassiveCmd = String(cmd.targetMode || '').startsWith('passive');
+          const cmdActiveGlow = !this.isMatchOver && !this.state.mulliganActive && !cmdUsed && (isPassiveCmd || cmdReady);
+          const cmdUnavailable = !this.isMatchOver && !this.state.mulliganActive && (cmdUsed || (!isPassiveCmd && canControl && !cmdReady));
+
+          cmdBox.dataset.uid = cmdCard.uid;
+          cmdBox.className = `gwent-cmd-slot has-card${hasArt ? ' has-art' : ''}${cmdActiveGlow ? ' is-active-glow' : ''}${cmdReady ? ' is-ready' : ''}${cmdUnavailable ? ' is-spent' : ''}${cmdTargeted ? ' is-targeting' : ''}${exposed ? ' is-exposed' : ''}${canBeAttackedBySelected ? ' attack-target' : ''}`;
+          cmdBox.title = `${cmd.name} (HP: ${hp}/${baseHp}${cmdCard.armor > 0 ? ` • 🛡️${cmdCard.armor}` : ''})\n${exposed ? 'EXPOSED: Board is empty — can be attacked! Defeat wins the match!\n' : 'Protected while any unit is on your board.\n'}Passive (${cmd.passiveTitle}): ${cmd.passiveDesc}\nActive (${cmd.activeTitle}): ${cmd.activeDesc}\nRight-click to inspect card & condition.`;
+          if (hasArt) {
+            const artSrc = cmd.cardImg;
+            const artStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(cmdCard.condition) : '';
+            const overlayHtml = (cmdCard.condition && CG?.renderConditionOverlayHtml)
+              ? CG.renderConditionOverlayHtml(cmdCard.condition, { compact: true })
+              : '';
+            cmdBox.innerHTML = `
+              <div class="cmd-slot-art-wrap">
+                <img class="cmd-slot-art" src="${artSrc}" alt="${cmd.name}" style="${artStyle}" draggable="false">
+                ${overlayHtml}
+              </div>
+              <div class="gwent-card-power ${powerClass}" title="Power: ${hp}">${hp}</div>
+              ${cmdDefensesHtml}
+            `;
+          } else {
+            cmdBox.innerHTML = `
+              <div class="gwent-card-power ${powerClass}" title="Power: ${hp}">${hp}</div>
+              ${cmdDefensesHtml}
+              <div class="slot-card-center">
+                <span class="cmd-slot-icon">${cmd.icon}</span>
+              </div>
+            `;
+          }
+          cmdBox.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            this.openCardModal(cmdCard);
+          });
+          if (canBeAttackedBySelected) {
+            cmdBox.addEventListener('click', () => {
+              this.executeBoardAttack(activeTeam, this.state.selectedAttackerUid, team, cmdCard, 'commander');
+            });
+          } else if (canControl && cmdReady) {
+            cmdBox.addEventListener('click', () => this.activateCommander(team));
+          } else {
+            cmdBox.addEventListener('click', () => this.openCardModal(cmdCard));
+          }
+        }
+
+        // 2. Shared Face-Down Spell / Trap Box (aligned beside Ranged row)
+        const slot = p.spellTrapSlot;
+        const canPlaceSelectedST = canControl && !slot && !this.state.setSpellTrapThisTurn && selectedHand && (selectedHand.cardType === 'spell' || selectedHand.cardType === 'trap');
+        const isOwnerView = team === 1 || (this.gameMode === '2p' && this.state.turnTeam === team);
+        const spellCastable = Boolean(slot && slot.armed && slot.card?.cardType === 'spell' && canControl && this.isArmedSpellReady(team));
+        const spellTargeting = this.state.pendingTargetMode?.kind === 'spell' && this.state.pendingTargetMode?.team === team;
+
+        const stBox = document.createElement('div');
+        stBox.className = `gwent-st-slot${slot ? ' has-card' : ' is-empty'}${slot?.armed ? ' is-armed' : ''}${spellCastable ? ' is-castable' : ''}${canPlaceSelectedST ? ' can-set' : ''}${spellTargeting ? ' is-targeting' : ''}`;
+
+        if (!slot) {
+          stBox.title = canPlaceSelectedST
+            ? `Click to set ${selectedHand.name} face-down`
+            : 'Spell / Trap Slot (Set 1 face-down; arms after 1 turn)';
+          stBox.innerHTML = `
+            <div class="slot-empty-inner">
+              <div class="slot-empty-icon">🔮</div>
+            </div>
+          `;
+          if (canPlaceSelectedST) {
+            stBox.addEventListener('click', () => this.setSpellTrapCard(team, selectedHand.uid));
+          }
+        } else {
+          const card = slot.card;
+          const isTrap = card.cardType === 'trap';
+          if (isOwnerView) {
+            stBox.title = `${card.name} (${card.cardType.toUpperCase()})\n${card.abilityDesc}\nRight-click to inspect card & condition.`;
+            stBox.innerHTML = `<img class="st-slot-card-back" src="Cards/Mythos_Card_Back.png" alt="Face-down card" draggable="false">`;
+            stBox.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              this.openCardModal(card);
+            });
+            if (!isTrap && canControl) {
+              stBox.addEventListener('click', () => this.activateArmedSpell(team));
+            } else {
+              stBox.addEventListener('click', () => this.openCardModal(card));
+            }
+          } else {
+            stBox.title = slot.armed ? 'Face-down Spell or Trap (Armed)' : 'Face-down Spell or Trap (Charging)';
+            stBox.innerHTML = `<img class="st-slot-card-back" src="Cards/Mythos_Card_Back.png" alt="Hidden card" draggable="false">`;
+          }
+        }
+
+        wing.innerHTML = '';
+        if (team === 1) {
+          // Player 1: Melee is top row -> Commander top, Spell/Trap bottom (beside Ranged)
+          wing.appendChild(cmdBox);
+          wing.appendChild(stBox);
+        } else {
+          // Opponent: Ranged is top row -> Spell/Trap top, Commander bottom (beside Melee)
+          wing.appendChild(stBox);
+          wing.appendChild(cmdBox);
+        }
+      });
     }
 
     renderGems(elId, count) {
@@ -4140,6 +5778,22 @@
       }
     }
 
+    buildIceShardCornersHtml(sizeClass = 'row') {
+      const shardSvg = `
+        <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <polygon points="3,36 2,6 11,13 13,28" fill="#0369a1" stroke="#e0f2fe" stroke-width="1"/>
+          <polygon points="3,36 2,6 7,15 7,30" fill="#7dd3fc"/>
+          <polygon points="6,3 36,2 28,12 13,11" fill="#0284c7" stroke="#e0f2fe" stroke-width="1"/>
+          <polygon points="6,3 36,2 24,7 13,7" fill="#bae6fd"/>
+          <polygon points="1,1 22,5 15,15 5,22" fill="#38bdf8" stroke="#ffffff" stroke-width="1.15"/>
+          <polygon points="1,1 22,5 12,11 4,14" fill="#e0f2fe"/>
+          <polyline points="2,2 14,14" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>`;
+      return ['tl', 'tr', 'bl', 'br']
+        .map(pos => `<span class="ice-shard-corner ${sizeClass} ${pos}">${shardSvg}</span>`)
+        .join('');
+    }
+
     createCardElement(card, onBoard = false, ownerTeam = null, rowKey = null) {
       const el = document.createElement('div');
       let extraClasses = '';
@@ -4166,6 +5820,10 @@
         if (selectedCard && ownerTeam === activeTeam && card.uid !== selectedCard.uid && this.getBoostableAlliesFor(selectedCard, activeTeam).some(c => c.uid === card.uid)) {
           extraClasses += ' boost-target';
         }
+        const pm = this.state.pendingTargetMode;
+        if (pm && ((pm.targetType === 'ally' && ownerTeam === pm.team) || (pm.targetType === 'enemy' && ownerTeam !== pm.team))) {
+          extraClasses += ' ability-target-glow';
+        }
       }
       if (card.shield) {
         extraClasses += ' has-shield';
@@ -4174,35 +5832,73 @@
       if (isFrozen) {
         extraClasses += ' is-frozen';
       }
+      if (card.isSmokedThisTurn) {
+        extraClasses += ' is-smoked';
+      }
+      const isSpecial = card.cardType === 'spell' || card.cardType === 'trap' || card.cardType === 'commander';
+      const stClass = card.cardType === 'spell'
+        ? ' card-type-spell'
+        : (card.cardType === 'trap' ? ' card-type-trap' : (card.cardType === 'commander' ? ' card-type-commander' : ''));
       const factionClass = card.role === 'Wolf Pack' ? ' faction-wolf-pack' : '';
-      el.className = `gwent-card rarity-${card.border || card.rarity}${factionClass} ${onBoard ? 'board-card' : ''}${extraClasses}`;
+      el.className = `gwent-card rarity-${card.border || card.rarity}${factionClass}${stClass} ${onBoard ? 'board-card' : ''}${extraClasses}`;
       el.dataset.uid = card.uid;
 
-      const powerClass = card.power > card.basePower ? 'boosted' : (card.power < card.basePower ? 'damaged' : '');
-      const twinTideActive = onBoard && ownerTeam != null && this.isDoubleHitActive(card, ownerTeam);
-      const twinTideHtml = twinTideActive
-        ? `<div class="gwent-card-double-hit" title="Twin Tide Active: Hits twice when attacking!">🔱×2</div>`
-        : '';
-      const armorHtml = card.armor > 0 ? `<div class="gwent-card-armor">🛡️${card.armor}</div>` : '';
-      const shieldHtml = card.shield ? `<div class="gwent-card-shield-badge" title="Shield: Ignores next instance of damage">🔰</div>` : '';
-      const defensesHtml = (card.armor > 0 || card.shield || twinTideActive)
-        ? `<div class="gwent-card-defenses">${twinTideHtml}${shieldHtml}${armorHtml}</div>`
-        : '';
-      const iceBorderHtml = isFrozen ? `<div class="gwent-card-ice-overlay" title="Frozen: Cannot attack on its next turn"></div>` : '';
+      if (isSpecial) {
+        const hasCustomArt = Boolean(card.cardImg && card.cardImg !== 'Cards/Mythos_Card_Back.png');
+        if (hasCustomArt) {
+          const CG = window.MythosCardGrading;
+          const artStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(card.condition) : '';
+          const defectOverlay = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(card.condition, { compact: true }) : '';
+          el.innerHTML = `
+            <img class="gwent-card-art" src="${card.cardImg}" alt="${card.name}" style="${artStyle}" draggable="false">
+            ${defectOverlay}
+            <div class="gwent-card-name-strip">${card.name}</div>
+          `;
+        } else {
+          const typeLabel = card.cardType === 'commander'
+            ? '👑 COMMANDER'
+            : (card.cardType === 'spell' ? '✨ SPELL' : '⚡ TRAP');
+          const subHint = card.cardType === 'commander'
+            ? 'Cmd Slot'
+            : (card.cardType === 'spell' ? '1T Cast' : 'Hidden');
+          el.innerHTML = `
+            <div class="st-hand-card-inner">
+              <div class="st-hand-pill">${typeLabel}</div>
+              <div class="st-hand-icon">${card.icon || '🔮'}</div>
+              <div class="st-hand-hint">${subHint}</div>
+            </div>
+            <div class="gwent-card-name-strip">${card.name}</div>
+          `;
+        }
+      } else {
+        const powerClass = card.power > card.basePower ? 'boosted' : (card.power < card.basePower ? 'damaged' : '');
+        const twinTideActive = onBoard && ownerTeam != null && this.isDoubleHitActive(card, ownerTeam);
+        const twinTideHtml = twinTideActive
+          ? `<div class="gwent-card-double-hit" title="Twin Tide Active: Hits twice when attacking!">🔱×2</div>`
+          : '';
+        const armorHtml = card.armor > 0 ? `<div class="gwent-card-armor">🛡️${card.armor}</div>` : '';
+        const shieldHtml = card.shield ? `<div class="gwent-card-shield-badge" title="Shield: Ignores next instance of damage">🔰</div>` : '';
+        const defensesHtml = (card.armor > 0 || card.shield || twinTideActive)
+          ? `<div class="gwent-card-defenses">${twinTideHtml}${shieldHtml}${armorHtml}</div>`
+          : '';
+        const iceBorderHtml = isFrozen
+          ? `<div class="gwent-card-ice-overlay" title="Frozen: Cannot attack this turn">${this.buildIceShardCornersHtml('card')}</div>`
+          : '';
 
-      const CG = window.MythosCardGrading;
-      const artStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(card.condition) : '';
-      const defectOverlay = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(card.condition, { compact: true }) : '';
+        const CG = window.MythosCardGrading;
+        const artStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(card.condition) : '';
+        const defectOverlay = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(card.condition, { compact: true }) : '';
 
-      el.innerHTML = `
-        <img class="gwent-card-art" src="${card.cardImg}" alt="${card.name}" style="${artStyle}">
-        ${defectOverlay}
-        <div class="gwent-card-power ${powerClass}" title="Power: ${card.power}">${card.power}</div>
-        <div class="gwent-card-row-badge" title="${ROW_LABELS[card.row]}">${ROW_ICONS[card.row]}</div>
-        ${defensesHtml}
-        ${iceBorderHtml}
-        <div class="gwent-card-name-strip">${card.name}</div>
-      `;
+        el.innerHTML = `
+          <img class="gwent-card-art" src="${card.cardImg}" alt="${card.name}" style="${artStyle}">
+          ${defectOverlay}
+          <div class="gwent-card-power ${powerClass}" title="Power: ${card.power}">${card.power}</div>
+          <div class="gwent-card-row-badge" title="${ROW_LABELS[card.row]}">${ROW_ICONS[card.row]}</div>
+          ${defensesHtml}
+          ${iceBorderHtml}
+          <div class="gwent-card-name-strip">${card.name}</div>
+        `;
+      }
 
       const animBoardSrc = onBoard && card._playBoardAnim
         ? (card.animatedCardVideo || GWENT_CARDS[card.id]?.animatedCardVideo || null)
@@ -4266,9 +5962,21 @@
         if (this.state) {
           this.state.inspectedCard = card;
           this.renderInspector(card);
+          const pm = this.state.pendingTargetMode;
+          const activeT = pm?.kind === 'adjacent_attack' ? pm.team : this.state.turnTeam;
+          if (onBoard && ownerTeam !== activeT && (this.state.selectedAttackerUid || pm?.kind === 'adjacent_attack')) {
+            this._hoveredEnemyTargetUid = card.uid;
+            this.renderAttackTargetPreviewLine();
+          }
         }
       });
       if (onBoard) {
+        el.addEventListener('mouseleave', () => {
+          if (this._hoveredEnemyTargetUid === card.uid) {
+            this._hoveredEnemyTargetUid = null;
+            this.renderAttackTargetPreviewLine();
+          }
+        });
         el.addEventListener('click', (e) => {
           e.stopPropagation();
           if (el.dataset.longPressTriggered === '1') {
@@ -4407,7 +6115,9 @@
 
       const pwrVal = card.power ?? card.basePower;
       const armorVal = card.armor || 0;
-      const def = window.MythosGwentCards?.CARDS?.[card.id];
+      const def = window.MythosGwentCards?.getCard?.(card.id)
+        || window.MythosGwentCards?.CARDS?.[card.id]
+        || window.MythosGwentCards?.COMMANDERS?.[card.id];
       const tradImg = card.traditionalCardImg || def?.traditionalCardImg || null;
 
       const img = document.getElementById('gwent-modal-img');
@@ -4428,28 +6138,59 @@
         dialog.appendChild(defectWrap);
         CG.attachInspectTilt?.(dialog);
 
+        clearTimeout(this._rawCardTipTimer);
         const cond = CG.ensureHydratedCondition(card.condition);
-        const strip = document.createElement('div');
-        strip.id = 'gwent-modal-grade-strip';
         if (cond.isGraded) {
           const gMeta = CG.getGradeMeta(cond.grade, cond.isPristine);
           const sg = cond.subgrades || {};
+          const strip = document.createElement('div');
+          strip.id = 'gwent-modal-grade-strip';
           strip.className = 'gwent-modal-grade-strip is-graded';
           strip.style.background = gMeta.bg;
           strip.style.color = gMeta.color;
           strip.innerHTML = `<span>🏆 ${gMeta.label}</span><span>C ${sg.centering} • Co ${sg.corners} • E ${sg.edges} • S ${sg.surface}</span>`;
+          dialog.appendChild(strip);
           frontStatus = gMeta.label;
         } else {
           const sleevePrefix = cond.sleeveTier === 'pro_sleeve'
             ? '✨ Pro Matte • '
             : (cond.sleeveTier === 'clear_sleeve' ? '🛡️ Pro Sleeve • ' : '');
-          strip.className = 'gwent-modal-grade-strip is-raw';
-          strip.textContent = `🔍 ${sleevePrefix}Raw Card • Tilt cursor to inspect centering, corners, edges & surface`;
           frontStatus = cond.sleeveTier === 'pro_sleeve'
             ? 'Raw • Pro Matte'
             : (cond.sleeveTier === 'clear_sleeve' ? 'Raw • Pro Sleeve' : 'Raw');
+
+          let seenRawTip = Boolean(this._hasSeenRawCardInspectTip);
+          if (!seenRawTip) {
+            try {
+              seenRawTip = localStorage.getItem('mythos_seen_raw_card_inspect_tip_v1') === '1';
+            } catch (_) {}
+          }
+          if (!seenRawTip) {
+            this._hasSeenRawCardInspectTip = true;
+            try {
+              localStorage.setItem('mythos_seen_raw_card_inspect_tip_v1', '1');
+            } catch (_) {}
+            const strip = document.createElement('div');
+            strip.id = 'gwent-modal-grade-strip';
+            strip.className = 'gwent-modal-grade-strip is-raw';
+            strip.style.cursor = 'pointer';
+            strip.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+            strip.title = 'Click to dismiss';
+            strip.textContent = `🔍 ${sleevePrefix}Raw Card • Tilt cursor to inspect centering, corners, edges & surface`;
+            const dismissRawTip = () => {
+              strip.style.opacity = '0';
+              strip.style.transform = 'translateY(6px)';
+              setTimeout(() => strip.remove(), 360);
+            };
+            strip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              clearTimeout(this._rawCardTipTimer);
+              dismissRawTip();
+            }, { once: true });
+            dialog.appendChild(strip);
+            this._rawCardTipTimer = setTimeout(dismissRawTip, 4500);
+          }
         }
-        dialog.appendChild(strip);
       }
 
       const backdrop = document.getElementById('gwent-stack-backdrop');
@@ -4626,9 +6367,15 @@
         elemEl.className = `element-tag ${card.element}`;
       }
       const rowTag = document.getElementById('status-moves-tag');
-      if (rowTag) rowTag.textContent = `${ROW_ICONS[card.row]} ${ROW_LABELS[card.row]}`;
+      if (rowTag) rowTag.textContent = `${ROW_ICONS[card.row] || '🔮'} ${ROW_LABELS[card.row] || 'Spell / Trap'}`;
       const pwrEl = document.getElementById('inspect-power');
-      if (pwrEl) pwrEl.textContent = `Power: ${card.power} (Base ${card.basePower})`;
+      if (pwrEl) {
+        pwrEl.textContent = card.cardType === 'commander'
+          ? `${card.icon || '👑'} Commander`
+          : ((card.cardType === 'spell' || card.cardType === 'trap')
+              ? `${card.icon || '🔮'} ${card.cardType === 'spell' ? 'Spell' : 'Hidden Trap'}`
+              : `Power: ${card.power} (Base ${card.basePower})`);
+      }
       const rarEl = document.getElementById('inspect-rarity');
       if (rarEl) rarEl.textContent = `${card.stars}★ ${card.rarity.toUpperCase()}`;
 
