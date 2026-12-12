@@ -8,23 +8,34 @@
   const simGame = new window.BeastsGame({ headless: true, gameMode: 'sim' });
 
   const NPC_LABELS = {
-    berto: 'Berto (Lizard)',
-    maya: 'Maya (Wolf Pack)',
-    nova: 'Nova (Monster)',
-    evelyn: 'Evelyn (Water Tribe)',
-    jasper: 'Jasper (Lizard)',
-    pluto: 'Pluto (Machine)',
-    silas: 'Silas (Orc Army)',
-    best_friend: 'Best Friend (Goblin Army)',
-    rowan: 'Rowan (Monster)',
-    chloe: 'Chloe (Wolf Pack)',
-    clara: 'Clara (Wolf Pack)',
-    bram: 'Bram (Orc Army)',
-    mayor_donald: 'Mayor Donald (Lizard)',
-    mom: 'Mom (Water Tribe)',
-    shopkeeper: 'Shopkeeper (Monster)',
-    chef_marco: 'Chef Marco (Lizard)',
-    shaun: 'Shaun (Vampire)'
+    best_friend: 'Best Friend (Casual • Goblin Army)',
+    mom: 'Mom (Casual • The Paladins)',
+    chloe: 'Chloe (Casual • The Paladins)',
+    clara: 'Clara (Casual • Wolf Pack)',
+    barn_kid_toby: 'Toby (Casual • Goblin Army)',
+    barn_kid_daisy: 'Daisy (Casual • Water Tribe)',
+    barn_kid_owen: 'Owen (Casual • Lizard)',
+    barn_kid_poppy: 'Poppy (Casual • Wolf Pack)',
+    farmstand_hazel: 'Hazel (Casual • Bear Family)',
+    berto: 'Berto (Regular • Lizard + Wildfire)',
+    chef_marco: 'Chef Marco (Regular • Lizard + Wildfire)',
+    maya: 'Maya (Regular • Wolf Pack)',
+    nova: 'Nova (Regular • Witch)',
+    rowan: 'Rowan (Regular • Witch + Wildfire)',
+    evelyn: 'Evelyn (Regular • Water Tribe)',
+    fishmonger_marina: 'Marina (Regular • Water Tribe)',
+    jasper: 'Jasper (Regular • Monster + Wildfire)',
+    silas: 'Silas (Regular • Orc Army)',
+    bram: 'Bram (Regular • Orc Army)',
+    west_otis: 'Otis (Regular • Bear Family)',
+    west_caleb: 'Caleb (Regular • Bear Family)',
+    west_maren: 'Maren (Regular • The Paladins)',
+    west_juniper: 'Juniper (Regular • Vampire)',
+    pluto: 'Pluto (Boss • Machine)',
+    shaun: 'Shaun (Boss • Vampire + Chessmaster)',
+    shopkeeper: 'Shopkeeper Leo (Boss • Goblin Army + Chessmaster)',
+    west_gideon: 'Gideon (Boss • The Paladins)',
+    mayor_donald: 'Mayor Donald (Boss • The Paladins + Chessmaster)'
   };
 
   const UNIT_LIST = Object.values(CARDS).filter(c => !c.isToken && !c.isAnimatedSpecial).sort((a, b) => a.stars - b.stars || a.name.localeCompare(b.name));
@@ -37,6 +48,7 @@
   const CARD_LIST = [...UNIT_LIST, ...SPELL_TRAP_LIST].sort((a, b) => a.stars - b.stars || a.name.localeCompare(b.name));
   const COMMANDER_LIST = Object.values(COMMANDERS);
   const ROLES = Array.from(new Set(CARD_LIST.map(c => c.role))).sort();
+  const UNIT_ROLES = Array.from(new Set(UNIT_LIST.map(c => c.role))).sort();
   const ELEMENTS = Array.from(new Set(CARD_LIST.map(c => c.element))).sort();
 
   let isRunning = false;
@@ -87,11 +99,16 @@
     return null;
   }
 
+  function resolveForcedSpecialOption(value) {
+    return (value && value.startsWith('st:')) ? value.slice(3) : null;
+  }
+
   function formatOptionLabel(value) {
     if (!value || value === 'random') return 'Random Legal Deck';
     if (value.startsWith('npc:')) return NPC_LABELS[value.slice(4)] || value.slice(4);
     if (value.startsWith('role:')) return `${value.slice(5)} Focus`;
     if (value.startsWith('card:')) return `${CARDS[value.slice(5)]?.name || value.slice(5)} Focus`;
+    if (value.startsWith('st:')) return `${SPELL_TRAPS[value.slice(3)]?.name || value.slice(3)} Focus`;
     return value;
   }
 
@@ -813,10 +830,13 @@
         ...Object.entries(NPC_LABELS).map(([id, label]) => `<option value="npc:${id}">${label}</option>`),
         `</optgroup>`,
         `<optgroup label="Role / Faction Focus">`,
-        ...ROLES.map(r => `<option value="role:${r}">${r} Focus</option>`),
+        ...UNIT_ROLES.map(r => `<option value="role:${r}">${r} Focus</option>`),
         `</optgroup>`,
         `<optgroup label="Single Card Focus (Max Copies + Random)">`,
         ...UNIT_LIST.map(c => `<option value="card:${c.id}">${c.name} (${c.stars}★)</option>`),
+        `</optgroup>`,
+        `<optgroup label="Single Spell / Trap Focus">`,
+        ...SPELL_TRAP_LIST.map(c => `<option value="st:${c.id}">${c.icon || '✨'} ${c.name} (${c.cardType === 'spell' ? 'Spell' : 'Trap'})</option>`),
         `</optgroup>`
       ].join('');
       sel.innerHTML = html;
@@ -905,7 +925,9 @@
           prevLoserDraw3,
           commander1: c1Val,
           commander2: c2Val,
-          includeSpecials
+          includeSpecials,
+          forcedSpecial1: resolveForcedSpecialOption(d1Val),
+          forcedSpecial2: resolveForcedSpecialOption(d2Val)
         });
         recordMatch(stats, res);
       }
@@ -1022,7 +1044,7 @@
         const stats = createEmptyStats(totalGames, `${formatOptionLabel(deck1Opt)} [${pass1}]`, `${formatOptionLabel(deck2Opt)} [${pass2}]`);
         const t0 = performance.now();
         for (let i = 0; i < totalGames; i++) {
-          const res = simGame.simulateMatch({ deck1: d1, deck2: d2, passProfile1: pass1, passProfile2: pass2, summoningSickness, prevLoserDraw3, r3DrawCount, fillHandTo5, bothDraw3, starterMode, startHandSize, commander1, commander2, includeSpecials });
+          const res = simGame.simulateMatch({ deck1: d1, deck2: d2, passProfile1: pass1, passProfile2: pass2, summoningSickness, prevLoserDraw3, r3DrawCount, fillHandTo5, bothDraw3, starterMode, startHandSize, commander1, commander2, includeSpecials, forcedSpecial1: resolveForcedSpecialOption(deck1Opt), forcedSpecial2: resolveForcedSpecialOption(deck2Opt) });
           recordMatch(stats, res);
         }
         stats.elapsedMs = performance.now() - t0;

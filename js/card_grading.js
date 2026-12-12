@@ -883,6 +883,21 @@
       ? `<span class="card-sleeve-badge${cond.sleeveTier === 'pro_sleeve' ? ' is-matte' : ''}${compact ? ' compact' : ''}" title="${cond.sleeveTier === 'pro_sleeve' ? 'Pro Matte Sleeve (95% wear block)' : 'Pro Sleeve (75% wear block)'}">${cond.sleeveTier === 'pro_sleeve' ? '✨' : '🛡️'}</span>`
       : '';
 
+    const clickableGradeReport = Boolean(opts.clickableGradeReport);
+    const hasGradeReport = Boolean(cond.isGraded || cond.lastGradeReport);
+    const gradeReportBtnHtml = (clickableGradeReport && hasGradeReport)
+      ? (() => {
+          const gVal = cond.isGraded ? cond.grade : cond.lastGradeReport.grade;
+          const gPrist = cond.isGraded ? cond.isPristine : cond.lastGradeReport.isPristine;
+          const meta = getGradeMeta(gVal, gPrist);
+          return `<button type="button" class="card-grade-report-btn tier-${meta.tier}${compact ? ' compact' : ''}" data-grade-report="1" title="View MGS Grading Report (${meta.label})">🏆</button>`;
+        })()
+      : '';
+
+    const topBadgesHtml = (sleeveHtml || slabHtml || gradeReportBtnHtml)
+      ? `<div class="card-top-badges${compact ? ' compact' : ''}">${sleeveHtml}${slabHtml}${gradeReportBtnHtml}</div>`
+      : '';
+
     const svgHtml = showDefects
       ? `<svg class="card-defect-svg" viewBox="0 0 300 420" preserveAspectRatio="none" aria-hidden="true">
         <g class="defect-static-layer">${staticParts.join('')}</g>
@@ -894,8 +909,7 @@
       ${vignetteHtml}
       ${svgHtml}
       ${glareHtml}
-      ${slabHtml}
-      ${sleeveHtml}
+      ${topBadgesHtml}
     `;
   }
 

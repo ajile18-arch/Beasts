@@ -6529,6 +6529,22 @@
       this.openGradingModal('dropoff');
     }
 
+    buildMgsGradeReportSnapshot(evalCond, finish = 'none') {
+      const dayNum = this.dayNumber || 1;
+      const dayLabel = this.getMgsDayLabel ? this.getMgsDayLabel(dayNum) : `Day ${dayNum}`;
+      const clock = this.getClockText ? this.getClockText() : '';
+      return {
+        grade: Number(evalCond?.grade ?? evalCond?.rawGrade ?? 7),
+        isPristine: Boolean(evalCond?.isPristine),
+        subgrades: evalCond?.subgrades ? { ...evalCond.subgrades } : { centering: 8, corners: 8, edges: 8, surface: 8 },
+        defects: Array.isArray(evalCond?.defects) ? evalCond.defects.map(d => ({ ...d })) : [],
+        gradedDateLabel: clock ? `${dayLabel} • ${clock}` : dayLabel,
+        gradedDayNumber: dayNum,
+        gradedAt: Number(evalCond?.gradedAt) || Date.now(),
+        finish: finish || 'none'
+      };
+    }
+
     prepareMgsPickupOrder(orderId, finish) {
       const order = (this.mgsOrders || []).find(o => o && o.id === orderId && o.status === 'ready_pickup');
       if (!order) return false;
@@ -6578,15 +6594,23 @@
         order.preparedFinish = finish;
         msg = `${spec.icon} Added ${spec.name} to ${order.cardName} in Pick-up Tray${owned > 0 ? ' (from Bag)' : ` (${this.formatMoney(unitCost)})`}!`;
       } else if (finish === 'slab') {
+        const slabCost = 5.00;
+        if ((this.gold || 0) < slabCost) {
+          if (window.sounds?.playClick) window.sounds.playClick();
+          this.showAutosaveIndicator?.(`💰 Need ${this.formatMoney(slabCost)} to seal in an MGS Slab!`);
+          return false;
+        }
+        this.gold = Math.round(((this.gold || 0) - slabCost) * 100) / 100;
         if (curFinish === 'clear_sleeve' || curFinish === 'pro_sleeve') {
           this.addSleeveItemToInventory(curFinish, 1);
         }
         const res = CG?.gradeCard ? CG.gradeCard(order.cond) : { condition: order.cond, meta: { label: 'MGS Slab' } };
         order.cond = res.condition || order.cond;
+        order.cond.lastGradeReport = this.buildMgsGradeReportSnapshot(order.cond, 'slab');
         order.preparedFinish = 'slab';
         order.grade = order.cond.grade;
         order.isPristine = Boolean(order.cond.isPristine);
-        msg = `🏆 Sealed ${order.cardName} in an official ${res.meta?.label || 'MGS Slab'}! Ready to pull out.`;
+        msg = `🏆 Sealed ${order.cardName} in an official ${res.meta?.label || 'MGS Slab'} (${this.formatMoney(slabCost)})! Ready to pull out.`;
       } else {
         return false;
       }
@@ -6620,6 +6644,11 @@
               meta: CG?.getGradeMeta ? CG.getGradeMeta(cond.grade, cond.isPristine) : { label: 'Graded Slab' }
             };
         order.cond = result.condition || cond;
+        if (!order.cond.lastGradeReport) {
+          order.cond.lastGradeReport = this.buildMgsGradeReportSnapshot(order.cond, 'slab');
+        } else {
+          order.cond.lastGradeReport.finish = 'slab';
+        }
         order.status = 'picked_up';
         order.pickupFinish = 'slab';
         order.grade = order.cond.grade;
@@ -6641,6 +6670,7 @@
         cond.grade = null;
         cond.isPristine = false;
         cond.sleeveTier = sleeveTier;
+        cond.lastGradeReport = this.buildMgsGradeReportSnapshot(previewRes.condition || cond, sleeveTier);
 
         order.cond = cond;
         order.status = 'picked_up';
@@ -12432,8 +12462,9 @@
         { role: 'Lizard',      slug: 'lizard',      icon: '🦎', cardImg: 'Cards/Krythos_the_Basilisk_Card.jpg', packImg: 'Cards/ClassPacks/lizard.jpg', tagline: 'Flame, frost & venom', buyPrice: 1.00 },
         { role: 'Machine',     slug: 'machine',     icon: '⚙️', cardImg: 'Cards/Jallopy_Card.jpg', packImg: 'Cards/ClassPacks/machine.jpg', tagline: 'Armored contraptions', buyPrice: 1.00 },
         { role: 'Monster',     slug: 'monster',     icon: '🦇', cardImg: 'Cards/Mothman_Card.jpg', packImg: 'Cards/ClassPacks/monster.jpg', tagline: 'Cryptids & horrors', buyPrice: 1.00 },
-        { role: 'Orc Army',    slug: 'orc_army',    icon: '🪓', cardImg: 'Cards/Oscar_Orc_Giant_Card.jpg', packImg: 'Cards/ClassPacks/orc_army.jpg', tagline: 'Shield-wall giants', buyPrice: 1.00 },
-        { role: 'Vampire',     slug: 'vampire',     icon: '🧛', cardImg: 'Cards/Lothar_Vampire_Prince_Card.jpg', packImg: 'Cards/ClassPacks/vampire.jpg', tagline: 'Crimson blood thralls', buyPrice: 1.00 },
+        { role: 'Orc Army',     slug: 'orc_army',     icon: '🪓', cardImg: 'Cards/Oscar_Orc_Giant_Card.jpg', packImg: 'Cards/ClassPacks/orc_army.jpg', tagline: 'Shield-wall giants', buyPrice: 1.00 },
+        { role: 'The Paladins', slug: 'the_paladins', icon: '🛡️', cardImg: 'Cards/The_Pacifist_Card.jpg', packImg: 'Cards/The_Pacifist_Card.jpg', tagline: 'Holy shieldbearers & healers', buyPrice: 1.00 },
+        { role: 'Vampire',      slug: 'vampire',      icon: '🧛', cardImg: 'Cards/Lothar_Vampire_Prince_Card.jpg', packImg: 'Cards/ClassPacks/vampire.jpg', tagline: 'Crimson blood thralls', buyPrice: 1.00 },
         { role: 'Water Tribe', slug: 'water_tribe', icon: '🌊', cardImg: 'Cards/Sea_Dragon_Card.jpg', packImg: 'Cards/ClassPacks/water_tribe.jpg', tagline: 'Tidal deep-sea drakes', buyPrice: 1.00 },
         { role: 'Witch',       slug: 'witch',       icon: '🔮', cardImg: 'Cards/Zavela_the_Witch_Card.jpg', packImg: 'Cards/ClassPacks/witch.jpg', tagline: 'Arcane hex weavers', buyPrice: 1.00 },
         { role: 'Wolf Pack',   slug: 'wolf_pack',   icon: '🐺', cardImg: 'Cards/Manson_Wolf_Father_Card.jpg', packImg: 'Cards/ClassPacks/wolf_pack.jpg', tagline: 'Moonlit howling pack', buyPrice: 1.00 }
@@ -14979,6 +15010,7 @@
         e.preventDefault();
       });
       el.addEventListener('pointerdown', (e) => {
+        if (e.target?.closest?.('.card-grade-report-btn')) return;
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         startX = e.clientX;
         startY = e.clientY;
@@ -15233,7 +15265,7 @@
             const tradImg = this.getCardTraditionalImg(c);
             const stars = Number(c.stars) || 1;
             const imgStyle = '';
-            const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCondition, { compact: true, showDefects: false }) : '';
+            const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCondition, { compact: true, showDefects: false, clickableGradeReport: true }) : '';
             const slot = document.createElement('div');
             slot.className = `binder-trad-slot${c.isAnimatedSpecial ? ' is-animated-special' : ''}`;
             slot.setAttribute('draggable', 'false');
@@ -15270,6 +15302,7 @@
               }
             } : null;
             this.attachTradCardLongPress(slot.querySelector('.binder-trad-art-wrap'), { ...c, condition: topCondition }, null, stackCtx);
+            this.bindCardGradeReportButton(slot, c, topCondition);
             slot.querySelector('.to-binder')?.addEventListener('click', (ev) => {
               ev.stopPropagation();
               this.removeCardFromPlayingDeck(entry.indices[0], 'binder');
@@ -15414,7 +15447,7 @@
             const slotCopies = this.ensureSlotCopies(card) || [];
             const topCopy = slotCopies[0] || null;
             const imgStyle = '';
-            const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCopy, { compact: true, showDefects: false }) : '';
+            const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCopy, { compact: true, showDefects: false, clickableGradeReport: true }) : '';
             const topIsSlab = Boolean(topCopy?.isGraded);
 
             let actionBtnHtml = `<button type="button" class="binder-xfer-btn to-deck" style="flex:1;" title="${topIsSlab ? 'Top card is slabbed — hold-click & cycle to a raw card or crack at Mike\'s' : `Move top copy to Playing Deck (+${stars}★)`}">${topIsSlab ? '🔒 Slab Top' : '+🃏 Deck'}</button>`;
@@ -15476,6 +15509,7 @@
               { ...card, condition: topCopy },
               binderStackCtx
             );
+            this.bindCardGradeReportButton(slotEl, gwentDef || card, topCopy);
 
             slotEl.querySelector('.binder-xfer-btn')?.addEventListener('click', (ev) => {
               ev.stopPropagation();
@@ -15711,7 +15745,7 @@
               const itemCopies = this.ensureSlotCopies(item) || [];
               const topCopy = itemCopies[0] || null;
               const imgStyle = '';
-              const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCopy, { compact: true, showDefects: false }) : '';
+              const defectHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(topCopy, { compact: true, showDefects: false, clickableGradeReport: true }) : '';
               const topIsSlab = Boolean(topCopy?.isGraded);
               if (isAnim) slotEl.classList.add('is-animated-special');
               slotEl.innerHTML = `
@@ -15742,6 +15776,7 @@
                 { ...item, condition: topCopy },
                 bagStackCtx
               );
+              this.bindCardGradeReportButton(slotEl, gwentDef || item, topCopy);
               slotEl.querySelector('.to-deck')?.addEventListener('click', (ev) => {
                 ev.stopPropagation();
                 if (cleanId) {
@@ -16270,6 +16305,144 @@
       document.getElementById('grading-modal')?.classList.add('hidden');
     }
 
+    bindCardGradeReportButton(containerEl, cardDef, cond) {
+      const btn = containerEl?.querySelector?.('.card-grade-report-btn');
+      if (!btn || !cond) return;
+      btn.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+      });
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (window.sounds?.playClick) window.sounds.playClick();
+        this.openCardGradeReportModal(cardDef, cond);
+      });
+    }
+
+    closeCardGradeReportModal() {
+      document.getElementById('card-grade-report-modal')?.classList.add('hidden');
+    }
+
+    openCardGradeReportModal(cardDef, cond) {
+      if (!cond) return;
+      const CG = window.MythosCardGrading;
+      let modal = document.getElementById('card-grade-report-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'card-grade-report-modal';
+        modal.className = 'modal-overlay hidden';
+        modal.innerHTML = `
+          <div class="card-grade-report-dialog">
+            <div class="grading-header">
+              <div>
+                <h2 class="grading-title">🏆 MGS GRADING DETAILS</h2>
+                <p class="grading-sub">Official Mike's Grading Scale inspection record</p>
+              </div>
+              <button type="button" id="btn-card-grade-report-close" class="apparel-close-btn" aria-label="Close Grading Report">✕</button>
+            </div>
+            <div id="card-grade-report-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        modal.querySelector('#btn-card-grade-report-close')?.addEventListener('click', () => {
+          if (window.sounds?.playClick) window.sounds.playClick();
+          this.closeCardGradeReportModal();
+        });
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            if (window.sounds?.playClick) window.sounds.playClick();
+            this.closeCardGradeReportModal();
+          }
+        });
+      }
+
+      const body = modal.querySelector('#card-grade-report-body');
+      if (!body) return;
+
+      const snapshot = cond.lastGradeReport || null;
+      const baseCond = cond.isGraded
+        ? this.cloneCardCondition(cond)
+        : {
+            ...this.cloneCardCondition(cond),
+            isGraded: true,
+            grade: snapshot ? snapshot.grade : cond.rawGrade,
+            isPristine: Boolean(snapshot?.isPristine),
+            subgrades: snapshot?.subgrades ? { ...snapshot.subgrades } : cond.subgrades,
+            defects: Array.isArray(snapshot?.defects) ? snapshot.defects.map(d => ({ ...d })) : cond.defects,
+            gradedAt: snapshot?.gradedAt || cond.gradedAt
+          };
+      const evalCond = CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(baseCond) : baseCond;
+      const gMeta = CG?.getGradeMeta
+        ? CG.getGradeMeta(evalCond.grade, evalCond.isPristine)
+        : { label: `MGS ${evalCond.grade}`, bg: '#334155', color: '#fef08a', mult: 1 };
+      const report = CG?.buildGradeSummary ? CG.buildGradeSummary(evalCond) : null;
+
+      const cardName = String(cardDef?.name || 'Mythos Card').replace(/\s*\(Mythos Card\)$/i, '');
+      const tradImg = this.getCardTraditionalImg?.(cardDef) || cardDef?.cardImg || 'Cards/Argo_The_MerKing_Traditional.jpg';
+      const displayCond = CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(this.cloneCardCondition(cond)) : cond;
+      const imgStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(displayCond) : '';
+      const overlayHtml = CG?.renderConditionOverlayHtml
+        ? CG.renderConditionOverlayHtml(displayCond, { includeTiltGlare: true, showSlabBadge: false })
+        : '';
+
+      const gradedDateText = snapshot?.gradedDateLabel
+        || (cond.gradedAt ? new Date(cond.gradedAt).toLocaleDateString() : 'MGS Counter');
+
+      let protectionLabel = '📄 Raw (Unsleeved)';
+      if (cond.isGraded) protectionLabel = '🔒 Sealed MGS Slab (0% wear)';
+      else if (cond.sleeveTier === 'pro_sleeve') protectionLabel = '✨ Pro Matte Sleeve (95% wear block)';
+      else if (cond.sleeveTier === 'clear_sleeve') protectionLabel = '🛡️ Pro Sleeve (75% wear block)';
+
+      const catMetersHtml = (report?.categories || []).map(cat => `
+        <div class="grading-submeter">
+          <div class="grading-submeter-head"><span>${cat.label}</span><b>${cat.score}/10</b></div>
+          <div class="grading-submeter-track"><div class="grading-submeter-fill" style="width:${cat.score * 10}%;"></div></div>
+        </div>
+      `).join('');
+
+      const rowsHtml = (report?.categories || []).map(cat => `
+        <div class="grading-report-row">
+          <div class="grading-report-cat"><span>${cat.label}</span><span class="grading-report-score">${cat.score}/10</span></div>
+          <div class="grading-report-note">${cat.notes}</div>
+        </div>
+      `).join('');
+
+      body.innerHTML = `
+        <div class="grading-report-top">
+          <div class="grading-tilt-stage" id="card-grade-report-stage" style="width:155px;flex-shrink:0;">
+            <div class="grading-card-frame">
+              <div class="grading-card-inner${cond.isGraded ? ' is-slabbed' : ''}">
+                <img src="${tradImg}" alt="${cardName}" class="grading-preview-img" style="${imgStyle}">
+                ${overlayHtml}
+              </div>
+            </div>
+          </div>
+          <div class="grading-report-summary">
+            <div class="grading-slab-banner" style="background:${gMeta.bg};color:${gMeta.color};font-size:13px;padding:7px 10px;">
+              <span>🏆 ${gMeta.label}</span>
+              <span>${gMeta.mult.toFixed(2)}× Slab Value</span>
+            </div>
+            <div style="font-size:14px;color:#fde68a;font-weight:900;">${cardName}</div>
+            <div class="card-grade-report-meta-row">
+              <span class="card-grade-report-pill">📅 Date Graded: ${gradedDateText}</span>
+              <span class="card-grade-report-pill">${protectionLabel}</span>
+            </div>
+            <div class="grading-submeters">${catMetersHtml}</div>
+          </div>
+        </div>
+        ${report ? `
+          <div class="grading-report-box">
+            <div class="grading-report-verdict">📝 <b>Why Mike Graded It ${report.headline}:</b> ${report.verdict}</div>
+            <div class="grading-report-rows">${rowsHtml}</div>
+          </div>
+        ` : ''}
+      `;
+
+      const stage = body.querySelector('#card-grade-report-stage');
+      if (stage && CG?.attachInspectTilt) CG.attachInspectTilt(stage);
+      modal.classList.remove('hidden');
+    }
+
     ensureGradingModal() {
       if (document.getElementById('grading-modal')) return;
       const modal = document.createElement('div');
@@ -16361,12 +16534,67 @@
 
       const goldNow = this.gold || 0;
 
+      const nowTotal = this.getTotalGameMinutes ? this.getTotalGameMinutes() : 0;
+      const catalog = this.getMythosPackCatalog ? this.getMythosPackCatalog() : [];
+      const regCards = window.MythosGwentCards?.CARDS || {};
+      const findOrderDef = (order) => {
+        const clean = String(order?.cardId || '').replace(/^card_/, '');
+        return regCards[clean] || catalog.find(c => c.beastId === clean) || { id: clean, name: order?.cardName || 'Mythos Card' };
+      };
+      const findOrderImg = (cardId) => {
+        const clean = String(cardId || '').replace(/^card_/, '');
+        const cardDef = regCards[clean] || catalog.find(c => c.beastId === clean);
+        return cardDef && this.getCardTraditionalImg ? this.getCardTraditionalImg(cardDef) : 'Cards/Argo_The_MerKing_Traditional.jpg';
+      };
+
       const allItems = this._collectGradableCardCopies();
       const rawItems = allItems.filter(x => !x.cond?.isGraded);
-      const gradedItems = allItems.filter(x => Boolean(x.cond?.isGraded)).sort((a, b) => (Number(b.cond?.grade) || 0) - (Number(a.cond?.grade) || 0));
       const gradingOrders = (this.mgsOrders || []).filter(o => o && o.status === 'grading');
       const readyOrders = (this.mgsOrders || []).filter(o => o && o.status === 'ready_pickup');
       const activeWin = this.getActiveMgsAppointmentNow?.() || null;
+
+      const pickupReportItems = readyOrders.map(order => {
+        const def = findOrderDef(order);
+        const baseCond = order.cond ? this.cloneCardCondition(order.cond) : this.createDefaultCardCondition();
+        const evalRes = CG?.gradeCard ? CG.gradeCard(this.cloneCardCondition(baseCond)) : { condition: baseCond };
+        const evalCond = evalRes.condition || baseCond;
+        const finish = order.preparedFinish || (order.cond?.isGraded ? 'slab' : (order.cond?.sleeveTier || 'none'));
+        return {
+          key: `pickup:${order.id}`,
+          source: 'pickup',
+          order,
+          def,
+          cond: order.cond || evalCond,
+          evalCond,
+          isSlabbed: finish === 'slab'
+        };
+      });
+
+      const collectionReportItems = allItems
+        .filter(x => Boolean(x.cond?.isGraded || x.cond?.lastGradeReport))
+        .map(entry => {
+          let evalCond = entry.cond;
+          if (!entry.cond?.isGraded && entry.cond?.lastGradeReport) {
+            const snap = entry.cond.lastGradeReport;
+            evalCond = {
+              ...this.cloneCardCondition(entry.cond),
+              isGraded: true,
+              grade: snap.grade,
+              isPristine: Boolean(snap.isPristine),
+              subgrades: snap.subgrades ? { ...snap.subgrades } : entry.cond.subgrades,
+              defects: Array.isArray(snap.defects) ? snap.defects.map(d => ({ ...d })) : entry.cond.defects,
+              gradedAt: snap.gradedAt || entry.cond.gradedAt
+            };
+          }
+          return {
+            ...entry,
+            evalCond,
+            isSlabbed: Boolean(entry.cond?.isGraded)
+          };
+        })
+        .sort((a, b) => (Number(b.evalCond?.grade) || 0) - (Number(a.evalCond?.grade) || 0));
+
+      const reportItems = [...pickupReportItems, ...collectionReportItems];
 
       const tab = this._gradingActiveTab || 'dropoff';
       document.getElementById('btn-grading-tab-dropoff')?.classList.toggle('active', tab === 'dropoff');
@@ -16383,7 +16611,7 @@
         bDropoff.classList.toggle('is-open', Boolean(activeWin));
       }
       if (cGrading) cGrading.textContent = `${gradingOrders.length}`;
-      if (cGraded) cGraded.textContent = `${gradedItems.length}`;
+      if (cGraded) cGraded.textContent = `${reportItems.length}`;
       if (cPickup) {
         cPickup.textContent = `${readyOrders.length}`;
         cPickup.classList.toggle('is-alert', readyOrders.length > 0);
@@ -16392,14 +16620,6 @@
       const body = document.getElementById('grading-screen-body');
       if (!body) return;
       body.innerHTML = '';
-
-      const nowTotal = this.getTotalGameMinutes ? this.getTotalGameMinutes() : 0;
-      const catalog = this.getMythosPackCatalog ? this.getMythosPackCatalog() : [];
-      const findOrderImg = (cardId) => {
-        const clean = String(cardId || '').replace(/^card_/, '');
-        const cardDef = window.MythosGwentCards?.CARDS?.[clean] || catalog.find(c => c.beastId === clean);
-        return cardDef && this.getCardTraditionalImg ? this.getCardTraditionalImg(cardDef) : 'Cards/Argo_The_MerKing_Traditional.jpg';
-      };
 
       // ================================================================
       // TAB 2: LARGE "CURRENTLY GRADING" BENCH STATUS SCREEN
@@ -16509,22 +16729,22 @@
           });
         }
 
-        if (gradedItems.length === 0) {
+        if (reportItems.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'grading-empty-panel';
           empty.innerHTML = `
             <div style="font-size:32px;">🏆</div>
-            <div style="font-size:15px;font-weight:900;color:#fde68a;">No Graded MGS Slabs in Collection Yet</div>
-            <div style="font-size:12.5px;color:#cbbba6;max-width:440px;">Once your cards finish grading and you choose <b>Slab It</b> in the <b>Pick-up Tray</b>, select any slabbed card here to inspect why it earned its score.</div>
+            <div style="font-size:15px;font-weight:900;color:#fde68a;">No Graded Card Reports Yet</div>
+            <div style="font-size:12.5px;color:#cbbba6;max-width:440px;">Finished cards in the <b>Pick-up Tray</b> (even before slabbing or pulling out) and graded cards in your collection appear here so you can inspect why each earned its score.</div>
           `;
           body.appendChild(empty);
           return;
         }
 
-        if (!this._gradingSelectedGradedKey || !gradedItems.some(x => x.key === this._gradingSelectedGradedKey)) {
-          this._gradingSelectedGradedKey = gradedItems[0].key;
+        if (!this._gradingSelectedGradedKey || !reportItems.some(x => x.key === this._gradingSelectedGradedKey)) {
+          this._gradingSelectedGradedKey = reportItems[0].key;
         }
-        const selected = gradedItems.find(x => x.key === this._gradingSelectedGradedKey) || gradedItems[0];
+        const selected = reportItems.find(x => x.key === this._gradingSelectedGradedKey) || reportItems[0];
 
         const split = document.createElement('div');
         split.className = 'grading-graded-split';
@@ -16540,26 +16760,39 @@
             <div id="grading-graded-actions"></div>
           </div>
           <div class="grading-list-col">
-            <div style="font-size:11.5px;font-weight:800;color:#fde68a;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.4px;">Your Graded Slabs (${gradedItems.length})</div>
+            <div style="font-size:11.5px;font-weight:800;color:#fde68a;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.4px;">Graded Card Reports (${reportItems.length})</div>
             <div class="grading-list-grid" id="grading-graded-list"></div>
           </div>
         `;
         body.appendChild(split);
 
         const listEl = split.querySelector('#grading-graded-list');
-        gradedItems.forEach(entry => {
-          const c = entry.cond;
-          const meta = CG?.getGradeMeta ? CG.getGradeMeta(c.grade, c.isPristine) : null;
+        reportItems.forEach(entry => {
+          const ec = entry.evalCond || entry.cond;
+          const meta = CG?.getGradeMeta ? CG.getGradeMeta(ec.grade, ec.isPristine) : null;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `grading-item-row is-slab${entry.key === selected.key ? ' active' : ''}`;
+          btn.className = `grading-item-row${entry.isSlabbed ? ' is-slab' : ''}${entry.key === selected.key ? ' active' : ''}`;
+          let subText = '';
+          if (entry.source === 'pickup') {
+            const pf = entry.order?.preparedFinish || (entry.cond?.isGraded ? 'slab' : (entry.cond?.sleeveTier || 'none'));
+            const finishTxt = entry.isSlabbed
+              ? 'Slabbed'
+              : (pf === 'pro_sleeve' ? 'Pro Matte' : (pf === 'clear_sleeve' ? 'Pro Sleeve' : 'Raw'));
+            subText = `📦 Pick-up Tray • ${finishTxt}`;
+          } else {
+            const finishTxt = entry.isSlabbed
+              ? 'Slabbed'
+              : (entry.cond?.sleeveTier === 'pro_sleeve' ? 'Pro Matte' : (entry.cond?.sleeveTier === 'clear_sleeve' ? 'Pro Sleeve' : 'Raw'));
+            subText = `${entry.source === 'binder' ? '📖 Binder' : '🎒 Bag'} • ${finishTxt} • ${this.formatMoney(this.getCardSellPrice(entry.def, entry.cond))}`;
+          }
           btn.innerHTML = `
             <img src="${this.getCardTraditionalImg(entry.def)}" alt="${entry.def.name}" class="grading-row-thumb">
             <div class="grading-row-info">
               <div class="grading-row-name">${entry.def.name}</div>
-              <div class="grading-row-sub">${entry.source === 'binder' ? '📖 Binder' : '🎒 Bag'} • ${this.formatMoney(this.getCardSellPrice(entry.def, c))}</div>
+              <div class="grading-row-sub">${subText}</div>
             </div>
-            <span class="grading-row-badge graded">${meta?.short || `MGS ${c.grade}`}</span>
+            <span class="grading-row-badge graded">${meta?.short || `MGS ${ec.grade}`}</span>
           `;
           btn.addEventListener('click', () => {
             if (window.sounds?.playClick) window.sounds.playClick();
@@ -16576,22 +16809,23 @@
         const actEl = split.querySelector('#grading-graded-actions');
         if (stage && CG?.attachInspectTilt) CG.attachInspectTilt(stage);
 
-        const cond = CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(selected.cond) : selected.cond;
+        const displayCond = CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(this.cloneCardCondition(selected.cond)) : selected.cond;
+        const evalCond = CG?.ensureHydratedCondition ? CG.ensureHydratedCondition(this.cloneCardCondition(selected.evalCond || selected.cond)) : (selected.evalCond || selected.cond);
         const tradImg = this.getCardTraditionalImg(selected.def);
-        const imgStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(cond) : '';
-        const overlayHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(cond, { includeTiltGlare: true }) : '';
+        const imgStyle = CG?.getCardImgStyle ? CG.getCardImgStyle(displayCond) : '';
+        const overlayHtml = CG?.renderConditionOverlayHtml ? CG.renderConditionOverlayHtml(displayCond, { includeTiltGlare: true }) : '';
         if (frame) {
           frame.innerHTML = `
-            <div class="grading-card-inner is-slabbed">
+            <div class="grading-card-inner${selected.isSlabbed ? ' is-slabbed' : ''}">
               <img src="${tradImg}" alt="${selected.def.name}" class="grading-preview-img" style="${imgStyle}">
               ${overlayHtml}
             </div>
           `;
         }
 
-        const gMeta = CG.getGradeMeta(cond.grade, cond.isPristine);
-        const unitPrice = this.getCardSellPrice(selected.def, cond);
-        const report = CG?.buildGradeSummary ? CG.buildGradeSummary(cond) : null;
+        const gMeta = CG.getGradeMeta(evalCond.grade, evalCond.isPristine);
+        const unitPrice = this.getCardSellPrice(selected.def, evalCond);
+        const report = CG?.buildGradeSummary ? CG.buildGradeSummary(evalCond) : null;
 
         if (summaryTopEl) {
           const catMetersHtml = (report?.categories || []).map(cat => `
@@ -16600,14 +16834,26 @@
               <div class="grading-submeter-track"><div class="grading-submeter-fill" style="width:${cat.score * 10}%;"></div></div>
             </div>
           `).join('');
+          const locLabel = selected.source === 'pickup'
+            ? '📦 Waiting in Pick-up Tray (Not yet pulled out)'
+            : (selected.source === 'binder' ? '📖 Binder' : '🎒 Backpack');
+          let hintText = '🔒 Ultrasonically sealed slab (0% wear, protected from play).';
+          if (selected.source === 'pickup' && !selected.isSlabbed) {
+            hintText = '📦 Waiting in Pick-up Tray — unslabbed (you can sleeve or slab it in the Pick-up Tray before pulling it out).';
+          } else if (!selected.isSlabbed) {
+            const sleeveNote = selected.cond?.sleeveTier === 'pro_sleeve'
+              ? '✨ Pro Matte Sleeve (95% wear block)'
+              : (selected.cond?.sleeveTier === 'clear_sleeve' ? '🛡️ Pro Sleeve (75% wear block)' : '📄 Raw (Unsleeved)');
+            hintText = `${sleeveNote} • Graded at MGS Counter (pulled unslabbed).`;
+          }
           summaryTopEl.innerHTML = `
             <div class="grading-slab-banner" style="background:${gMeta.bg};color:${gMeta.color};font-size:13px;padding:7px 10px;">
               <span>🏆 ${gMeta.label}</span>
-              <span>${gMeta.mult.toFixed(2)}× (${this.formatMoney(unitPrice)})</span>
+              <span>${gMeta.mult.toFixed(2)}× (${this.formatMoney(unitPrice)}${selected.isSlabbed ? '' : ' if slabbed'})</span>
             </div>
-            <div style="font-size:12px;color:#fde68a;font-weight:800;margin-top:4px;">${selected.def.name} • ${selected.source === 'binder' ? '📖 Binder' : '🎒 Backpack'}</div>
+            <div style="font-size:12px;color:#fde68a;font-weight:800;margin-top:4px;">${selected.def.name} • ${locLabel}</div>
             <div class="grading-submeters">${catMetersHtml}</div>
-            <div class="grading-hint">🔒 Ultrasonically sealed slab (0% wear, protected from play).</div>
+            <div class="grading-hint">${hintText}</div>
           `;
         }
 
@@ -16625,16 +16871,27 @@
         }
 
         if (actEl) {
-          actEl.innerHTML = `<button type="button" class="ui-btn secondary" id="btn-crack-slab" style="width:100%;">🔨 Break Open Slab (Return to Raw)</button>`;
-          actEl.querySelector('#btn-crack-slab')?.addEventListener('click', () => {
-            CG.crackSlab(cond);
-            if (window.sounds?.playClick) window.sounds.playClick();
-            this.saveWorldData?.(this.draftAppearance);
-            this.renderBinderModal?.();
-            this.renderShopModal?.();
-            this.renderGradingModal();
-            this.showAutosaveIndicator?.(`🔨 Cracked ${selected.def.name} slab back to raw!`);
-          });
+          if (selected.source === 'pickup') {
+            actEl.innerHTML = `<button type="button" class="ui-btn primary-btn" id="btn-report-go-pickup" style="width:100%;">📦 Open Pick-up Tray to Sleeve, Slab, or Pull Out</button>`;
+            actEl.querySelector('#btn-report-go-pickup')?.addEventListener('click', () => {
+              if (window.sounds?.playClick) window.sounds.playClick();
+              this._gradingActiveTab = 'pickup';
+              this.renderGradingModal();
+            });
+          } else if (selected.isSlabbed) {
+            actEl.innerHTML = `<button type="button" class="ui-btn secondary" id="btn-crack-slab" style="width:100%;">🔨 Break Open Slab (Return to Raw)</button>`;
+            actEl.querySelector('#btn-crack-slab')?.addEventListener('click', () => {
+              CG.crackSlab(selected.cond);
+              if (window.sounds?.playClick) window.sounds.playClick();
+              this.saveWorldData?.(this.draftAppearance);
+              this.renderBinderModal?.();
+              this.renderShopModal?.();
+              this.renderGradingModal();
+              this.showAutosaveIndicator?.(`🔨 Cracked ${selected.def.name} slab back to raw!`);
+            });
+          } else {
+            actEl.innerHTML = '';
+          }
         }
         return;
       }
@@ -16708,11 +16965,11 @@
           const matteLabel = curFinish === 'pro_sleeve'
             ? '✓ Pro Matte Added'
             : (bagMatte > 0 ? '✨ Add Pro Matte (Bag)' : '✨ Add Pro Matte ($1.00)');
-          const slabLabel = curFinish === 'slab' ? '✓ Slabbed (MGS)' : '🏆 Slab Card';
+          const slabLabel = curFinish === 'slab' ? '✓ Slabbed (MGS)' : '🏆 Slab Card ($5.00)';
 
           const disablePro = curFinish === 'slab' || curFinish === 'clear_sleeve' || curFinish === 'pro_sleeve' || (bagPro === 0 && goldNow < 0.50);
           const disableMatte = curFinish === 'slab' || curFinish === 'pro_sleeve' || (bagMatte === 0 && goldNow < 1.00);
-          const disableSlab = curFinish === 'slab';
+          const disableSlab = curFinish === 'slab' || goldNow < 5.00;
 
           const previewOverlay = CG?.renderConditionOverlayHtml
             ? CG.renderConditionOverlayHtml(baseCond, { compact: true, showDefects: false })
@@ -16747,11 +17004,20 @@
               <button type="button" class="ui-btn shop-shelf-btn" data-prep="pro_sleeve" ${disableMatte ? 'disabled' : ''}>${matteLabel}</button>
               <button type="button" class="ui-btn shop-shelf-btn" data-prep="slab" ${disableSlab ? 'disabled' : ''}>${slabLabel}</button>
             </div>
-            <button type="button" class="ui-btn primary-btn grading-pickup-pull-btn" data-pull="1">📥 Pull Out to Binder (${pullFinishLabel})</button>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="ui-btn shop-shelf-btn" data-report="1" style="flex:0 0 auto;">📋 Full Report</button>
+              <button type="button" class="ui-btn primary-btn grading-pickup-pull-btn" data-pull="1" style="flex:1;">📥 Pull Out to Binder (${pullFinishLabel})</button>
+            </div>
           `;
           card.querySelector('[data-prep="clear_sleeve"]')?.addEventListener('click', () => this.prepareMgsPickupOrder(order.id, 'clear_sleeve'));
           card.querySelector('[data-prep="pro_sleeve"]')?.addEventListener('click', () => this.prepareMgsPickupOrder(order.id, 'pro_sleeve'));
           card.querySelector('[data-prep="slab"]')?.addEventListener('click', () => this.prepareMgsPickupOrder(order.id, 'slab'));
+          card.querySelector('[data-report="1"]')?.addEventListener('click', () => {
+            if (window.sounds?.playClick) window.sounds.playClick();
+            this._gradingSelectedGradedKey = `pickup:${order.id}`;
+            this._gradingActiveTab = 'graded';
+            this.renderGradingModal();
+          });
           card.querySelector('[data-pull="1"]')?.addEventListener('click', () => this.claimMgsReadyOrder(order.id));
           list.appendChild(card);
         });
@@ -25050,6 +25316,7 @@
           }
         }
         const overlayModalCloseOrder = [
+          { id: 'card-grade-report-modal', close: () => this.closeCardGradeReportModal() },
           { id: 'park-tournament-modal', close: () => this.toggleParkTournamentModal(false) },
           { id: 'quest-log-modal', close: () => this.toggleQuestModal(false) },
           { id: 'notebook-modal', close: () => this.toggleNotebookModal(false) },

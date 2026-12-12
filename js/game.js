@@ -521,35 +521,91 @@
     // Deck & Match Initialization
     // -------------------------------------------------------------------------
     // -------------------------------------------------------------------------
-    // NPC Set Decks (18–24 cards, <= 40 stars, 1 large 4★–5★ card + same class)
+    // NPC Tiered Set Decks (Casual / Regular / Boss — themed, not hyper-netdecked)
     // -------------------------------------------------------------------------
-    getNpcDeckArchetypes() {
+    getNpcTierPresets() {
       return {
-        berto:        { signature: 'krythos_the_basilisk',  role: 'Lizard',      targetSize: 19, filler: ['vampire_thrall', 'vampire_bat', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
-        maya:         { signature: 'manson_wolf_father',    role: 'Wolf Pack',   targetSize: 19, filler: ['goblin_soldier', 'goblin_archer', 'merfolk', 'rust_bucket', 'vampire_bat'] },
-        nova:         { signature: 'zavela_the_witch',      role: 'Monster',     targetSize: 19, filler: ['the_nieces', 'vampire_thrall', 'vampire_bat', 'merfolk', 'goblin_archer', 'werewolf_pup'] },
-        evelyn:       { signature: 'gooba_goblin_king',     role: 'Water Tribe', targetSize: 20, filler: ['frost_skink', 'goblin_soldier', 'goblin_archer', 'werewolf_pup', 'rust_bucket'] },
-        jasper:       { signature: 'krythos_the_basilisk',  role: 'Lizard',      targetSize: 19, filler: ['jersey_devil', 'goblin_soldier', 'goblin_archer', 'werewolf_pup', 'merfolk'] },
-        pluto:        { signature: 'jallopy',               role: 'Machine',     targetSize: 19, filler: ['orc_infantry', 'orc_slinger', 'goblin_soldier', 'goblin_archer', 'merfolk'] },
-        silas:        { signature: 'oscar_orc_giant',       role: 'Orc Army',    targetSize: 19, filler: ['scrap_heap', 'rust_bucket', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
-        best_friend:  { signature: 'gooba_goblin_king',     role: 'Goblin Army', targetSize: 19, filler: ['minerva_wolf_mother', 'werewolf_pup', 'rust_bucket', 'merfolk', 'vampire_bat'] },
-        friend:       { signature: 'gooba_goblin_king',     role: 'Goblin Army', targetSize: 19, filler: ['minerva_wolf_mother', 'werewolf_pup', 'rust_bucket', 'merfolk', 'vampire_bat'] },
-        friend_duel:  { signature: 'gooba_goblin_king',     role: 'Goblin Army', targetSize: 19, filler: ['minerva_wolf_mother', 'werewolf_pup', 'rust_bucket', 'merfolk', 'vampire_bat'] },
-        rowan:        { signature: 'armantha_the_witch',    role: 'Monster',     targetSize: 19, filler: ['baby_lucia', 'vampire_thrall', 'vampire_bat', 'rust_bucket', 'goblin_soldier', 'goblin_archer'] },
-        chloe:        { signature: 'manson_wolf_father',    role: 'Wolf Pack',   targetSize: 18, filler: ['sea_dragon', 'merfolk', 'goblin_soldier', 'goblin_archer', 'frost_skink'] },
-        clara:        { signature: 'manson_wolf_father',    role: 'Wolf Pack',   targetSize: 18, filler: ['goblin_soldier', 'goblin_archer', 'merfolk', 'vampire_bat', 'rust_bucket'] },
-        bram:         { signature: 'oscar_orc_giant',       role: 'Orc Army',    targetSize: 19, filler: ['scrap_heap', 'rust_bucket', 'werewolf_pup', 'goblin_soldier', 'goblin_archer'] },
-        mayor_donald: { signature: 'krythos_the_basilisk',  role: 'Lizard',      targetSize: 20, filler: ['orc_infantry', 'scrap_heap', 'merfolk', 'goblin_soldier', 'goblin_archer', 'rust_bucket'] },
-        mom:          { signature: 'zavela_the_witch',      role: 'Water Tribe', targetSize: 18, filler: ['minerva_wolf_mother', 'werewolf_pup', 'goblin_soldier', 'goblin_archer', 'rust_bucket'] },
-        shopkeeper:   { signature: 'gooba_goblin_king',     role: 'Monster',     targetSize: 19, filler: ['goblin_soldier', 'goblin_archer', 'merfolk', 'werewolf_pup', 'vampire_bat'] },
-        chef_marco:   { signature: 'krythos_the_basilisk',  role: 'Lizard',      targetSize: 18, filler: ['orc_infantry', 'merfolk', 'goblin_soldier', 'goblin_archer', 'rust_bucket'] },
-        shaun:        { signature: 'lothar_vampire_prince', role: 'Vampire',     targetSize: 18, filler: ['scrap_heap', 'rust_bucket', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
-        barn_kid_toby:  { signature: 'gooba_goblin_king',   role: 'Goblin Army', targetSize: 18, filler: ['goblin_soldier', 'goblin_archer', 'werewolf_pup', 'rust_bucket', 'merfolk'] },
-        barn_kid_daisy: { signature: 'sea_dragon',          role: 'Water Tribe', targetSize: 18, filler: ['merfolk', 'frost_skink', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
-        barn_kid_owen:  { signature: 'krythos_the_basilisk',role: 'Lizard',      targetSize: 18, filler: ['pyromanda', 'frost_skink', 'goblin_soldier', 'goblin_archer', 'rust_bucket'] },
-        barn_kid_poppy: { signature: 'manson_wolf_father',  role: 'Wolf Pack',   targetSize: 18, filler: ['werewolf_pup', 'goblin_soldier', 'goblin_archer', 'merfolk', 'vampire_bat'] },
-        farmstand_hazel:{ signature: 'manson_wolf_father',  role: 'Wolf Pack',   targetSize: 18, filler: ['werewolf_pup', 'goblin_soldier', 'goblin_archer', 'rust_bucket', 'merfolk'] },
-        fishmonger_marina:{ signature: 'sea_dragon',        role: 'Water Tribe', targetSize: 18, filler: ['merfolk', 'frost_skink', 'mersoldier', 'goblin_soldier', 'rust_bucket'] }
+        casual: {
+          maxStars: 28,
+          maxLargeCards: 0,
+          maxThemeCards: 6,
+          maxCopiesByStar: { 1: 3, 2: 2, 3: 1, 4: 0, 5: 0 },
+          maxSpecials: 1
+        },
+        regular: {
+          maxStars: 34,
+          maxLargeCards: 1,
+          maxThemeCards: 9,
+          maxCopiesByStar: { 1: 3, 2: 2, 3: 2, 4: 1, 5: 1 },
+          maxSpecials: 2
+        },
+        boss: {
+          maxStars: 39,
+          maxLargeCards: 1,
+          maxThemeCards: 13,
+          maxCopiesByStar: { 1: 3, 2: 3, 3: 2, 4: 1, 5: 1 },
+          maxSpecials: 2
+        }
+      };
+    }
+
+    getNpcDeckArchetypes() {
+      const friendSpec = {
+        tier: 'casual', role: 'Goblin Army', targetSize: 18,
+        featured: ['goblin_berzerker', 'goblin_bully'],
+        trap: 'trap_bramble_snare',
+        filler: ['werewolf_pup', 'merfolk', 'rust_bucket', 'vampire_bat', 'orc_infantry', 'frost_skink']
+      };
+      return {
+        // --- CASUAL TIER (28★ cap, max 6 theme cards, no 4★/5★, 1 low-tier special) ---
+        best_friend:       friendSpec,
+        friend:            friendSpec,
+        friend_duel:       friendSpec,
+        mom:               { tier: 'casual',  role: 'The Paladins', targetSize: 18, featured: ['wytham_the_shield', 'marcus_the_acolyte'], spell: 'spell_aegis_ward', filler: ['merfolk', 'frost_skink', 'werewolf_pup', 'goblin_soldier', 'rust_bucket', 'orc_infantry'] },
+        chloe:             { tier: 'casual',  role: 'The Paladins', targetSize: 18, featured: ['marcus_the_acolyte', 'wytham_the_shield'], trap: 'trap_mirror_aegis', filler: ['goblin_archer', 'merfolk', 'baby_lucia', 'werewolf_pup', 'rust_bucket', 'vampire_bat'] },
+        clara:             { tier: 'casual',  role: 'Wolf Pack',    targetSize: 18, featured: ['minerva_wolf_mother'], spell: 'spell_frostbound_stasis', filler: ['goblin_soldier', 'merfolk', 'vampire_bat', 'rust_bucket', 'orc_slinger', 'frost_skink'] },
+        barn_kid_toby:     { tier: 'casual',  role: 'Goblin Army',  targetSize: 18, featured: ['goblin_bully', 'goblin_berzerker'], trap: 'trap_thorns_ambush', filler: ['werewolf_pup', 'rust_bucket', 'merfolk', 'vampire_bat', 'orc_infantry'] },
+        barn_kid_daisy:    { tier: 'casual',  role: 'Water Tribe',  targetSize: 18, featured: ['sea_dragon', 'mer_soldier'], spell: 'spell_frostbound_stasis', filler: ['frost_skink', 'goblin_soldier', 'goblin_archer', 'werewolf_pup', 'vampire_bat'] },
+        barn_kid_owen:     { tier: 'casual',  role: 'Lizard',       targetSize: 18, featured: ['pyromanda'], trap: 'trap_bramble_snare', filler: ['goblin_soldier', 'goblin_archer', 'rust_bucket', 'orc_infantry', 'merfolk'] },
+        barn_kid_poppy:    { tier: 'casual',  role: 'Wolf Pack',    targetSize: 18, featured: ['minerva_wolf_mother'], spell: 'spell_aegis_ward', filler: ['goblin_archer', 'merfolk', 'vampire_bat', 'baby_lucia', 'rust_bucket'] },
+        farmstand_hazel:   { tier: 'casual',  role: 'Bear Family',  targetSize: 18, featured: ['koda_brother_bear', 'treena_sister_bear'], spell: 'spell_aegis_ward', filler: ['werewolf_pup', 'goblin_soldier', 'merfolk', 'rust_bucket', 'orc_slinger', 'frost_skink'] },
+
+        // --- REGULAR TIER (34★ cap, max 9 theme cards, 1 large ace, 2★-3★ capped at 2x) ---
+        berto:             { tier: 'regular', role: 'Lizard',       signature: 'krythos_the_basilisk',  targetSize: 19, spell: 'spell_wildfire',          trap: 'trap_bombs_away',          filler: ['vampire_thrall', 'goblin_soldier', 'goblin_archer', 'werewolf_pup', 'rust_bucket'] },
+        chef_marco:        { tier: 'regular', role: 'Lizard',       signature: 'krythos_the_basilisk',  targetSize: 19, featured: ['pyromanda'], spell: 'spell_wildfire', trap: 'trap_thorns_ambush', filler: ['orc_infantry', 'merfolk', 'goblin_soldier', 'goblin_archer', 'rust_bucket'] },
+        maya:              { tier: 'regular', role: 'Wolf Pack',    signature: 'manson_wolf_father',    targetSize: 19, spell: 'spell_faction_rally',     trap: 'trap_bramble_snare',       filler: ['goblin_soldier', 'goblin_archer', 'merfolk', 'rust_bucket', 'vampire_bat'] },
+        nova:              { tier: 'regular', role: 'Witch',        signature: 'zavela_the_witch',      targetSize: 19, featured: ['the_nieces'], spell: 'spell_soul_recall', trap: 'trap_mirror_aegis', filler: ['vampire_thrall', 'vampire_bat', 'merfolk', 'goblin_archer', 'werewolf_pup'] },
+        rowan:             { tier: 'regular', role: 'Witch',        signature: 'armantha_the_witch',    targetSize: 19, featured: ['baby_lucia', 'the_nieces'], spell: 'spell_wildfire', trap: 'trap_dampening_rune', filler: ['vampire_bat', 'rust_bucket', 'goblin_soldier', 'goblin_archer', 'merfolk'] },
+        evelyn:            { tier: 'regular', role: 'Water Tribe',  signature: 'argo_the_merking',      targetSize: 19, spell: 'spell_frostbound_stasis', trap: 'trap_survive_another_day', filler: ['frost_skink', 'goblin_soldier', 'goblin_archer', 'werewolf_pup', 'rust_bucket'] },
+        fishmonger_marina: { tier: 'regular', role: 'Water Tribe',  signature: 'argo_the_merking',      targetSize: 19, spell: 'spell_ice_storm',         trap: 'trap_mirror_aegis',        filler: ['frost_skink', 'goblin_soldier', 'rust_bucket', 'orc_slinger', 'werewolf_pup'] },
+        jasper:            { tier: 'regular', role: 'Monster',      secondaryRole: 'Lizard',            targetSize: 19, featured: ['mothman', 'jersey_devil', 'pyromanda'], spell: 'spell_wildfire', trap: 'trap_bramble_snare', filler: ['goblin_soldier', 'goblin_archer', 'werewolf_pup', 'merfolk', 'vampire_bat'] },
+        silas:             { tier: 'regular', role: 'Orc Army',     signature: 'oscar_orc_giant',       targetSize: 19, featured: ['wytham_the_shield'], spell: 'spell_aegis_ward', trap: 'trap_survive_another_day', filler: ['scrap_heap', 'rust_bucket', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
+        bram:              { tier: 'regular', role: 'Orc Army',     signature: 'oscar_orc_giant',       targetSize: 19, spell: 'spell_faction_rally',     trap: 'trap_bombs_away',          filler: ['scrap_heap', 'rust_bucket', 'werewolf_pup', 'goblin_soldier', 'goblin_archer'] },
+        west_otis:         { tier: 'regular', role: 'Bear Family',  targetSize: 19, featured: ['koda_brother_bear', 'ralph_brother_bear', 'treena_sister_bear'], spell: 'spell_aegis_ward', trap: 'trap_thorns_ambush', filler: ['werewolf_pup', 'orc_infantry', 'goblin_soldier', 'merfolk', 'rust_bucket', 'frost_skink'] },
+        west_caleb:        { tier: 'regular', role: 'Bear Family',  targetSize: 19, featured: ['treena_sister_bear', 'zorbo_brother_bear', 'koda_brother_bear'], spell: 'spell_faction_rally', trap: 'trap_survive_another_day', filler: ['orc_slinger', 'goblin_archer', 'merfolk', 'rust_bucket', 'werewolf_pup', 'scrap_heap'] },
+        west_maren:        { tier: 'regular', role: 'The Paladins', signature: 'the_pacifist',          targetSize: 19, featured: ['marcus_the_acolyte', 'wytham_the_shield'], spell: 'spell_aegis_ward', trap: 'trap_mirror_aegis', filler: ['merfolk', 'orc_infantry', 'goblin_soldier', 'werewolf_pup', 'rust_bucket', 'frost_skink'] },
+        west_juniper:      { tier: 'regular', role: 'Vampire',      signature: 'lothar_vampire_prince', targetSize: 19, spell: 'spell_soul_recall',       trap: 'trap_dampening_rune',      filler: ['goblin_archer', 'werewolf_pup', 'rust_bucket', 'merfolk', 'baby_lucia'] },
+
+        // --- BOSS TIER (39★ cap, max 13 theme cards, 5★ ace, signature Spell + Trap) ---
+        pluto:             { tier: 'boss',    role: 'Machine',      signature: 'jallopy',               targetSize: 19, featured: ['jank'], spell: 'spell_smoke_screen', trap: 'trap_dampening_rune', commander: 'cmd_ironclad_artificer', filler: ['orc_infantry', 'orc_slinger', 'goblin_soldier', 'goblin_archer', 'merfolk'] },
+        shaun:             { tier: 'boss',    role: 'Vampire',      signature: 'lothar_vampire_prince', targetSize: 19, spell: 'spell_soul_recall', trap: 'trap_chessmaster', filler: ['scrap_heap', 'rust_bucket', 'goblin_soldier', 'goblin_archer', 'werewolf_pup'] },
+        shopkeeper:        { tier: 'boss',    role: 'Goblin Army',  signature: 'gooba_goblin_king',     targetSize: 20, featured: ['goblin_berzerker', 'goblin_bully'], spell: 'spell_wildfire', trap: 'trap_chessmaster', filler: ['scrap_heap', 'orc_infantry', 'merfolk', 'werewolf_pup', 'rust_bucket'] },
+        west_gideon:       { tier: 'boss',    role: 'The Paladins', secondaryRole: 'Orc Army',          signature: 'the_pacifist', targetSize: 19, featured: ['wytham_the_shield', 'marcus_the_acolyte'], spell: 'spell_faction_rally', trap: 'trap_survive_another_day', filler: ['rust_bucket', 'goblin_soldier', 'merfolk', 'werewolf_pup'] },
+        mayor_donald:      { tier: 'boss',    role: 'The Paladins', secondaryRole: 'Bear Family',       signature: 'the_pacifist', targetSize: 20, featured: ['wytham_the_shield', 'marcus_the_acolyte'], spell: 'spell_ice_storm', trap: 'trap_chessmaster', filler: ['orc_infantry', 'scrap_heap', 'merfolk', 'goblin_soldier', 'rust_bucket'] }
+      };
+    }
+
+    getNpcSpecialPlan(npcId) {
+      if (!npcId) return null;
+      const spec = this.getNpcDeckArchetypes()[npcId];
+      if (!spec) return null;
+      const preset = this.getNpcTierPresets()[spec.tier || 'regular'] || this.getNpcTierPresets().regular;
+      return {
+        tier: spec.tier || 'regular',
+        spellId: spec.spell || null,
+        trapId: spec.trap || null,
+        maxSpecials: preset.maxSpecials ?? 2,
+        commanderId: spec.commander || null
       };
     }
 
@@ -558,62 +614,88 @@
       const spec = this.getNpcDeckArchetypes()[npcId];
       if (!spec) return null;
 
-      const maxStars = 40;
+      const preset = this.getNpcTierPresets()[spec.tier || 'regular'] || this.getNpcTierPresets().regular;
+      const maxStars = spec.maxStars ?? preset.maxStars ?? 34;
       const minCards = 18;
-      const maxLargeCards = 1;
+      const maxLargeCards = spec.maxLargeCards ?? preset.maxLargeCards ?? 1;
+      const maxThemeCards = spec.maxThemeCards ?? preset.maxThemeCards ?? 9;
+      const maxCopiesByStar = preset.maxCopiesByStar || { 1: 3, 2: 2, 3: 2, 4: 1, 5: 1 };
       const targetSize = Math.max(minCards, Math.min(24, spec.targetSize || 18));
       const deck = [];
       const counts = {};
       let totalStars = 0;
       let largeCount = 0;
+      let themeCount = 0;
 
       const copyLimit = (id) => {
         const def = GWENT_CARDS[id];
         if (!def) return 0;
-        return CardReg.getMaxDeckCopies
+        const baseLimit = CardReg.getMaxDeckCopies
           ? CardReg.getMaxDeckCopies(def)
           : ((Number(def.stars) || 1) >= 4 ? 1 : (def.maxDeckCopies ?? 3));
+        const s = Math.max(1, Math.min(5, Math.round(Number(def.stars) || 1)));
+        const tierCap = maxCopiesByStar[s] ?? baseLimit;
+        return Math.min(baseLimit, tierCap);
       };
 
-      const tryAdd = (id, maxCopies = null) => {
+      const tryAdd = (id, maxCopies = null, isTheme = false) => {
         const def = GWENT_CARDS[id];
         if (!def || def.isToken || deck.length >= 24) return false;
+        if (isTheme && themeCount >= maxThemeCards) return false;
         const limit = maxCopies === null ? copyLimit(id) : Math.min(maxCopies, copyLimit(id));
-        if ((counts[id] || 0) >= limit) return false;
+        if (limit <= 0 || (counts[id] || 0) >= limit) return false;
         const stars = Math.max(1, Number(def.stars) || 1);
         const isLarge = stars >= 4;
         if (isLarge && largeCount >= maxLargeCards) return false;
         const remainingSlotsAfter = Math.max(0, minCards - (deck.length + 1));
-        // Reserve at least 1 star per remaining required card so we always reach 18+ cards under 40 stars
         if (totalStars + stars + remainingSlotsAfter > maxStars) return false;
         deck.push(id);
         counts[id] = (counts[id] || 0) + 1;
         totalStars += stars;
         if (isLarge) largeCount++;
+        if (isTheme) themeCount++;
         return true;
       };
 
-      // 1. High-star signature card
-      if (spec.signature) tryAdd(spec.signature, copyLimit(spec.signature));
+      // 1. Signature ace (if tier permits 4★/5★) + 1 copy of each explicitly featured card first
+      if (spec.signature) tryAdd(spec.signature, 1, true);
+      for (const fid of (spec.featured || [])) {
+        tryAdd(fid, 1, true);
+      }
 
-      // 2. All cards of that same class (role), highest-star first
+      // 2. Same-class cards (and optional secondaryRole) spread evenly in rounds up to maxThemeCards
+      const themeRoles = [spec.role, spec.secondaryRole].filter(Boolean);
       const sameClass = Object.values(GWENT_CARDS)
-        .filter(c => c && !c.isToken && !c.isAnimatedSpecial && c.role === spec.role)
-        .sort((a, b) => (b.stars || 1) - (a.stars || 1));
-      for (const c of sameClass) {
-        while (deck.length < targetSize && tryAdd(c.id)) {}
+        .filter(c => c && !c.isToken && !c.isAnimatedSpecial && themeRoles.includes(c.role))
+        .sort((a, b) => {
+          const aPri = a.role === spec.role ? 0 : 1;
+          const bPri = b.role === spec.role ? 0 : 1;
+          if (aPri !== bPri) return aPri - bPri;
+          return (a.stars || 1) - (b.stars || 1); // add 1★/2★ backbone before extra copies of 3★ golds
+        });
+      for (let pass = 1; pass <= 3 && deck.length < targetSize && themeCount < maxThemeCards; pass++) {
+        for (const c of sameClass) {
+          if (deck.length >= targetSize || themeCount >= maxThemeCards) break;
+          tryAdd(c.id, pass, true);
+        }
       }
 
-      // 3. Deterministic themed filler cards, then any valid 1-star fallback if still under 18
-      for (const id of (spec.filler || [])) {
-        while (deck.length < targetSize && tryAdd(id)) {}
+      // 3. Mixed "opened-from-packs" binder filler (spread across cards before stacking 3rd copies)
+      const fillerIds = spec.filler || [];
+      for (let pass = 1; pass <= 3 && deck.length < targetSize; pass++) {
+        for (const id of fillerIds) {
+          if (deck.length >= targetSize) break;
+          tryAdd(id, pass, false);
+        }
       }
+
+      // 4. Fallback 1★/2★ cards if still under 18
       if (deck.length < minCards) {
         const fallbacks = Object.values(GWENT_CARDS)
-          .filter(c => c && !c.isToken && !c.isAnimatedSpecial)
+          .filter(c => c && !c.isToken && !c.isAnimatedSpecial && (c.stars || 1) <= 2)
           .sort((a, b) => (a.stars || 1) - (b.stars || 1));
         for (const c of fallbacks) {
-          while (deck.length < minCards && tryAdd(c.id)) {}
+          while (deck.length < minCards && tryAdd(c.id, null, false)) {}
         }
       }
       return deck;
@@ -745,12 +827,15 @@
         onKillMaxBonus: tmpl.onKillMaxBonus || 0,
         killBonusPower: 0,
         doubleHitIfRowRole: tmpl.doubleHitIfRowRole || null,
+        doubleHitIfOutnumbered: Boolean(tmpl.doubleHitIfOutnumbered),
         allowsMeleeWaterTribeToAttackRanged: Boolean(tmpl.allowsMeleeWaterTribeToAttackRanged),
         endOfTurnRandomAttacks: tmpl.endOfTurnRandomAttacks ? { ...tmpl.endOfTurnRandomAttacks } : null,
         boostRoleAbility: tmpl.boostRoleAbility ? { ...tmpl.boostRoleAbility } : null,
+        startOfTurnAdjacentHeal: tmpl.startOfTurnAdjacentHeal || 0,
         mansonBoostedThisTurn: false,
         attackedThisTurn: false,
-        frozenTurns: 0
+        frozenTurns: 0,
+        wildfireBurn: false
       };
     }
 
@@ -926,16 +1011,18 @@
       this._firstBattleRewardChecked = false;
       this._barnClubRewardChecked = false;
 
-      // Set Commanders before the duel begins & ensure each Quick Duel deck contains 1 Spell + 1 Trap card
+      // Set Commanders before the duel begins & ensure each Quick Duel deck contains appropriate Spell/Trap cards
+      const npcPlan = this.getNpcSpecialPlan(this.currentChallenger?.id);
       const allCmds = Object.values(CardReg.COMMANDERS || {});
       const pickOne = (arr) => arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : null;
       const p1CmdDef = !isTutorial ? (CardReg.COMMANDERS?.[this._selectedCommanderId] || CardReg.COMMANDERS?.cmd_hydra || allCmds[0] || null) : null;
       const p2CmdDef = !isTutorial
-        ? (p1CmdDef?.id === 'cmd_hydra'
-          ? (CardReg.COMMANDERS?.cmd_king_asamoah || pickOne(allCmds))
-          : (p1CmdDef?.id === 'cmd_king_asamoah'
-            ? (CardReg.COMMANDERS?.cmd_hydra || pickOne(allCmds))
-            : pickOne(allCmds)))
+        ? ((npcPlan?.commanderId && CardReg.COMMANDERS?.[npcPlan.commanderId])
+          || (p1CmdDef?.id === 'cmd_hydra'
+            ? (CardReg.COMMANDERS?.cmd_king_asamoah || pickOne(allCmds))
+            : (p1CmdDef?.id === 'cmd_king_asamoah'
+              ? (CardReg.COMMANDERS?.cmd_hydra || pickOne(allCmds))
+              : pickOne(allCmds))))
         : null;
       const p1CmdCard = p1CmdDef ? this.createCommanderInstance(p1CmdDef.id, `p1_cmd_${Date.now()}`, this.getCommanderCondition(p1CmdDef.id, true)) : null;
       const p2CmdCard = p2CmdDef ? this.createCommanderInstance(p2CmdDef.id, `p2_cmd_${Date.now()}`, this.getCommanderCondition(p2CmdDef.id, false)) : null;
@@ -947,8 +1034,32 @@
 
         const seedDeckSpecials = (deck, tag) => {
           const isP1 = tag === 'p1';
-          const spell = (isP1 ? spellPool.find(c => c.id === 'spell_smoke_screen') : null) || pickOne(spellPool);
-          const trap = (isP1 ? trapPool.find(c => c.id === 'trap_bombs_away') : null) || pickOne(trapPool);
+          let spell = null;
+          let trap = null;
+          if (isP1) {
+            spell = spellPool.find(c => c.id === 'spell_smoke_screen') || pickOne(spellPool);
+            trap = trapPool.find(c => c.id === 'trap_bombs_away') || pickOne(trapPool);
+          } else if (npcPlan) {
+            const wantSpell = npcPlan.spellId ? spellPool.find(c => c.id === npcPlan.spellId) : null;
+            const wantTrap = npcPlan.trapId ? trapPool.find(c => c.id === npcPlan.trapId) : null;
+            if (npcPlan.maxSpecials <= 1) {
+              // Casual NPCs carry only 1 low-tier Spell OR Trap
+              if (wantSpell) spell = wantSpell;
+              else if (wantTrap) trap = wantTrap;
+              else {
+                const lowPool = allST.filter(c => (c.stars || 2) <= 2);
+                const one = pickOne(lowPool.length ? lowPool : allST);
+                if (one?.cardType === 'spell') spell = one;
+                else trap = one;
+              }
+            } else {
+              spell = wantSpell || pickOne(spellPool);
+              trap = wantTrap || pickOne(trapPool);
+            }
+          } else {
+            spell = pickOne(spellPool);
+            trap = pickOne(trapPool);
+          }
           const extras = [
             spell ? this.createSpellTrapInstance(spell.id, `${tag}_sp_${Date.now()}`, this.getCommanderCondition(spell.id, isP1)) : null,
             trap ? this.createSpellTrapInstance(trap.id, `${tag}_tr_${Date.now()}`, this.getCommanderCondition(trap.id, isP1)) : null
@@ -1595,6 +1706,11 @@
       const hiddenLabel = (team === 1 || this.gameMode === '2p') ? `${card.name} (${card.cardType.toUpperCase()})` : 'a hidden card';
       const readyHint = card.cardType === 'trap' ? 'arms at end of turn' : 'arms on your next turn';
       this.log(`🔮 ${player.name} set ${hiddenLabel} face-down (${readyHint}).`, logType);
+      const oppTeam = team === 1 ? 2 : 1;
+      this.checkAndTriggerTrap(oppTeam, 'on_enemy_set_spell_trap', {
+        placedCard: card,
+        placedTeam: team
+      });
 
       this.render();
       this.checkAutoEndTurn(team);
@@ -1760,6 +1876,15 @@
         if (allies[0]) allies[0].armor = (allies[0].armor || 0) + 2;
         window.soundFX?.playElementAttack?.('water');
         this.log(`❄️ ${p.name} cast ${card.name}: Froze ${targetCard.name}${allies[0] ? ` & gave ${allies[0].name} +2 Armor` : ''}!`, logType);
+      } else if (card.id === 'spell_wildfire') {
+        if (!targetCard) return false;
+        const tgtTeam = targetTeam ?? (team === 1 ? 2 : 1);
+        const tgtRows = this.state.players?.[tgtTeam]?.rows;
+        const tgtRow = (tgtRows?.melee || []).some(c => c.uid === targetCard.uid) ? 'melee' : 'ranged';
+        targetCard.wildfireBurn = true;
+        window.soundFX?.playElementAttack?.('fire');
+        this.log(`🔥 ${p.name} cast ${card.name}: Ignited ${targetCard.name} for 1 immediate damage! It will burn for 1 damage and spread to adjacent cards at the start of each turn.`, logType);
+        this.damageUnit(targetCard, 1, tgtTeam, tgtRow);
       } else if (card.id === 'spell_soul_recall') {
         if (!p.graveyard || p.graveyard.length === 0) return false;
         p.graveyard.sort((a, b) => (b.basePower || 0) - (a.basePower || 0));
@@ -1770,6 +1895,7 @@
         recalled.bonusDeployArmor = (recalled.bonusDeployArmor || 0) + 2;
         recalled.attackedThisTurn = false;
         recalled.frozenTurns = 0;
+        recalled.wildfireBurn = false;
         p.hand.push(recalled);
         window.soundFX?.playHeal?.();
         this.log(`✨ ${p.name} cast ${card.name}: Returned ${recalled.name} to hand (+2 Armor on replay)!`, logType);
@@ -1950,6 +2076,29 @@
         trapSummary = `Allies gained +1 Armor & ${ctx.deployedCard.name} lost 2 Power!`;
         window.soundFX?.playArmorHit?.();
         this.log(`🔮 TRAP SPRUNG — ${trap.name}! All ${defPlayer.name} allies gained +1 Armor and ${ctx.deployedCard.name} lost 2 Power!`, logType);
+      } else if (trap.id === 'trap_chessmaster' && ctx.placedCard) {
+        const enemyTeam = ctx.placedTeam || (defenderTeam === 1 ? 2 : 1);
+        const enemyPlayer = this.state.players[enemyTeam];
+        if (enemyPlayer?.spellTrapSlot?.card?.uid === ctx.placedCard.uid) {
+          enemyPlayer.spellTrapSlot = null;
+        }
+        ctx.placedCard._playedInMatch = true;
+        enemyPlayer._usedSpecialCards = enemyPlayer._usedSpecialCards || [];
+        enemyPlayer._usedSpecialCards.push(ctx.placedCard);
+
+        let drawnCard = null;
+        if (Array.isArray(defPlayer.deck) && defPlayer.deck.length > 0) {
+          const randIdx = Math.floor(Math.random() * defPlayer.deck.length);
+          drawnCard = defPlayer.deck.splice(randIdx, 1)[0];
+          defPlayer.hand.push(drawnCard);
+        }
+        window.soundFX?.playCardFlipReveal?.(true);
+        const drawNote = drawnCard ? ` and drew ${drawnCard.name} into hand` : ' (deck empty)';
+        trapSummary = `Destroyed ${enemyPlayer?.name || 'enemy'}'s ${ctx.placedCard.name}${drawNote}!`;
+        this.log(
+          `♟️ TRAP SPRUNG — ${trap.name}! Destroyed ${enemyPlayer?.name || 'enemy'}'s ${ctx.placedCard.name}${drawNote}!`,
+          logType
+        );
       }
 
       this.showTriggeredCardReveal(trap, {
@@ -1985,9 +2134,11 @@
       const cfg = sourceCard.boostRoleAbility;
       if (cfg.replacesAttack && sourceCard.attackedThisTurn) return [];
       const targetRole = cfg.role;
+      const isShield = cfg.stat === 'shield';
       return this.getAllBoardCards(team).filter(c =>
         c.uid !== sourceCard.uid &&
-        c.role === targetRole &&
+        (!targetRole || c.role === targetRole) &&
+        (!isShield || !c.shield) &&
         (cfg.replacesAttack || !c.mansonBoostedThisTurn)
       );
     }
@@ -2001,8 +2152,15 @@
     }
 
     isDoubleHitActive(card, team) {
-      const role = card?.doubleHitIfRowRole || GWENT_CARDS[card?.id]?.doubleHitIfRowRole;
-      return Boolean(role && this.hasRowRoleAlly(card, team, role));
+      const tmpl = GWENT_CARDS[card?.id];
+      const role = card?.doubleHitIfRowRole || tmpl?.doubleHitIfRowRole;
+      if (role && this.hasRowRoleAlly(card, team, role)) return true;
+      const ifOutnumbered = Boolean(card?.doubleHitIfOutnumbered || tmpl?.doubleHitIfOutnumbered);
+      if (ifOutnumbered && team != null) {
+        const oppTeam = team === 1 ? 2 : 1;
+        return this.getAllBoardCards(oppTeam).length > this.getAllBoardCards(team).length;
+      }
+      return false;
     }
 
     canAttackKillTarget(attacker, attackerTeam, targetCard) {
@@ -2328,6 +2486,79 @@
       }
       const meleeFrozen = Boolean(p?.meleeIceStormActiveThisTurn);
       const rangedSmoked = Boolean(p?.rangedSmokeScreenActiveThisTurn);
+      if (p?.rows) {
+        const logType = team === 1 ? 'team1' : 'team2';
+        ['melee', 'ranged'].forEach(rk => {
+          if (this.isMatchOver) return;
+          const rowArr = [...(p.rows[rk] || [])];
+          const burningIndices = [];
+          for (let i = 0; i < rowArr.length; i++) {
+            if (rowArr[i]?.wildfireBurn) burningIndices.push(i);
+          }
+          if (burningIndices.length === 0) return;
+
+          const toDamage = new Set();
+          const spreadNames = [];
+          burningIndices.forEach(i => {
+            const center = rowArr[i];
+            if (center) toDamage.add(center);
+            [rowArr[i - 1], rowArr[i + 1]].forEach(n => {
+              if (!n) return;
+              if (!n.wildfireBurn) {
+                n.wildfireBurn = true;
+                spreadNames.push(n.name);
+              }
+              toDamage.add(n);
+            });
+          });
+
+          window.soundFX?.playElementAttack?.('fire');
+          const spreadNote = spreadNames.length > 0 ? ` and spread to ${spreadNames.join(', ')}` : '';
+          this.log(`🔥 Wildfire burns ${toDamage.size} unit(s) in ${p.name}'s ${ROW_LABELS[rk]} for 1 damage${spreadNote}!`, logType);
+          for (const unit of toDamage) {
+            if (this.isMatchOver) break;
+            this.damageUnit(unit, 1, team, rk);
+          }
+        });
+        if (!this.isMatchOver) {
+          let anyHealed = false;
+          const battlefield = typeof document !== 'undefined' ? document.getElementById('gwent-battlefield') : null;
+          ['melee', 'ranged'].forEach(rk => {
+            const rowArr = p.rows[rk] || [];
+            for (let i = 0; i < rowArr.length; i++) {
+              const healer = rowArr[i];
+              const healAmt = healer?.startOfTurnAdjacentHeal || 0;
+              if (!healAmt) continue;
+              const healedNotes = [];
+              [rowArr[i - 1], rowArr[i + 1]].forEach(neighbor => {
+                if (!neighbor) return;
+                const healed = healAmt;
+                neighbor.power = (neighbor.power || 0) + healed;
+                anyHealed = true;
+                healedNotes.push(`${neighbor.name} (+${healed})`);
+                const nEl = battlefield?.querySelector(`.gwent-card[data-uid="${neighbor.uid}"]`);
+                if (battlefield && nEl) {
+                  const bfRect = battlefield.getBoundingClientRect();
+                  const nRect = nEl.getBoundingClientRect();
+                  const pop = document.createElement('div');
+                  pop.className = 'gwent-dmg-pop boost-pop';
+                  pop.textContent = `+${healed} ❤️`;
+                  pop.style.left = `${(nRect.left + nRect.width / 2) - bfRect.left}px`;
+                  pop.style.top = `${(nRect.top + nRect.height / 2) - bfRect.top}px`;
+                  battlefield.appendChild(pop);
+                  setTimeout(() => pop.remove(), 680);
+                }
+              });
+              if (healedNotes.length > 0) {
+                this.log(`✨ ${healer.name}'s Acolyte's Mend healed ${healedNotes.join(' & ')}!`, logType);
+              }
+            }
+          });
+          if (anyHealed) {
+            window.soundFX?.playHeal?.();
+          }
+        }
+      }
       ['melee', 'ranged'].forEach(rk => {
         (p?.rows?.[rk] || []).forEach(c => {
           const iceLocked = rk === 'melee' && meleeFrozen;
@@ -2546,7 +2777,10 @@
       const cfg = sourceCard.boostRoleAbility || {};
       const amt = cfg.amount || 1;
       const isArmor = cfg.stat === 'armor';
-      if (isArmor) {
+      const isShield = cfg.stat === 'shield';
+      if (isShield) {
+        targetCard.shield = true;
+      } else if (isArmor) {
         targetCard.armor = (targetCard.armor || 0) + amt;
       } else {
         targetCard.power += amt;
@@ -2557,7 +2791,7 @@
         targetCard.mansonBoostedThisTurn = true;
       }
 
-      const icon = cfg.icon || (isArmor ? '🛡️' : '🐺');
+      const icon = cfg.icon || (isShield ? '🔰' : (isArmor ? '🛡️' : '🐺'));
       const battlefield = document.getElementById('gwent-battlefield');
       const tgtEl = battlefield?.querySelector(`.gwent-card[data-uid="${targetCard.uid}"], .gwent-cmd-slot[data-uid="${targetCard.uid}"]`);
       if (battlefield && tgtEl) {
@@ -2565,14 +2799,21 @@
         const tRect = tgtEl.getBoundingClientRect();
         const pop = document.createElement('div');
         pop.className = 'gwent-dmg-pop boost-pop';
-        pop.textContent = `+${amt} ${icon}`;
+        pop.textContent = isShield ? `${icon} SHIELD` : `+${amt} ${icon}`;
         pop.style.left = `${(tRect.left + tRect.width / 2) - bfRect.left}px`;
         pop.style.top = `${(tRect.top + tRect.height / 2) - bfRect.top}px`;
         battlefield.appendChild(pop);
         setTimeout(() => pop.remove(), 680);
       }
 
-      if (isArmor) {
+      if (isShield) {
+        window.soundFX?.playArmorHit?.();
+        window.soundFX?.playHeal?.();
+        this.log(
+          `${icon} ${sourceCard.name} granted ${targetCard.name} a Shield${cfg.replacesAttack ? ' (in place of attacking)' : ''}!`,
+          team === 1 ? 'team1' : 'team2'
+        );
+      } else if (isArmor) {
         window.soundFX?.playRock?.();
         this.log(
           `${icon} ${sourceCard.name} granted ${targetCard.name} +${amt} Armor${cfg.replacesAttack ? ' (in place of attacking)' : ''}!`,
@@ -2641,7 +2882,11 @@
         ? (targetCard.power <= 0)
         : !this.state.players[targetTeam]?.rows?.[targetRow]?.some(c => c.uid === targetCard.uid);
       if (hitTwice && !targetDestroyed) {
-        this.log(`🔱 ${attacker.name}'s Twin Tide strikes ${targetCard.name} a second time for ${dmg} damage!`, logType);
+        const isOutnumberedHit = Boolean(attacker?.doubleHitIfOutnumbered || GWENT_CARDS[attacker?.id]?.doubleHitIfOutnumbered);
+        const doubleHitIcon = isOutnumberedHit ? '🪓' : '🔱';
+        const doubleHitColor = isOutnumberedHit ? '#ef4444' : '#38bdf8';
+        const doubleHitName = isOutnumberedHit ? (attacker.abilityTitle || 'Berzerker Fury') : 'Twin Tide';
+        this.log(`${doubleHitIcon} ${attacker.name}'s ${doubleHitName} strikes ${targetCard.name} a second time for ${dmg} damage!`, logType);
         this.damageUnit(targetCard, dmg, targetTeam, targetRow);
         if (this.isMatchOver) {
           this.render();
@@ -2654,11 +2899,11 @@
         if (srcMetrics && tgtMetrics) {
           setTimeout(() => {
             if (!srcMetrics.battlefield.isConnected) return;
-            this.spawnAttackBeam(srcMetrics.battlefield, srcMetrics.x, srcMetrics.y, tgtMetrics.x, tgtMetrics.y, 'water', 950, '#38bdf8');
-            this.spawnAttackRing(srcMetrics.battlefield, tgtMetrics, 'gwent-attack-target-ring', '#38bdf8', 950);
+            this.spawnAttackBeam(srcMetrics.battlefield, srcMetrics.x, srcMetrics.y, tgtMetrics.x, tgtMetrics.y, attacker.element || 'water', 950, doubleHitColor);
+            this.spawnAttackRing(srcMetrics.battlefield, tgtMetrics, 'gwent-attack-target-ring', doubleHitColor, 950);
             const pop = document.createElement('div');
             pop.className = 'gwent-dmg-pop twin-tide-pop';
-            pop.textContent = `🔱 -${dmg}`;
+            pop.textContent = `${doubleHitIcon} -${dmg}`;
             pop.style.left = `${tgtMetrics.x}px`;
             pop.style.top = `${tgtMetrics.y - 26}px`;
             srcMetrics.battlefield.appendChild(pop);
@@ -3323,7 +3568,9 @@
       titleColor = '#86efac',
       textColor = '#bbf7d0',
       btnBgColor = 'rgba(20,36,24,0.95)',
-      rowMetaFn = null
+      rowMetaFn = null,
+      meleeLabel = '⚔️ Enemy Melee Row',
+      rangedLabel = '🏹 Enemy Ranged Row'
     }) {
       const oppRows = this.state?.players?.[oppTeam]?.rows;
       if (!this.state || !oppRows) return;
@@ -3355,8 +3602,8 @@
           <div style="font-size:16px; font-weight:800; color:${titleColor}; margin-bottom:6px;">${title}</div>
           <div style="font-size:13px; color:${textColor}; margin-bottom:14px;">${subtitle}</div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-            ${rowSummary('melee', '⚔️ Enemy Melee Row')}
-            ${rowSummary('ranged', '🏹 Enemy Ranged Row')}
+            ${rowSummary('melee', meleeLabel)}
+            ${rowSummary('ranged', rangedLabel)}
           </div>
           <div style="display:flex; justify-content:flex-end;">
             <button type="button" id="btn-enemy-row-skip" class="ui-btn" style="padding:7px 14px; background:rgba(71,85,105,0.45); border:1px solid #94a3b8; border-radius:8px; color:#e2e8f0; font-size:12px; font-weight:700;">Skip</button>
@@ -4069,6 +4316,17 @@
         p.rangedSmokeScreenTurns = 0;
         p.rangedSmokeScreenActiveThisTurn = false;
 
+        if (p.spellTrapSlot?.card?.cardType === 'spell') {
+          const expiredSpell = p.spellTrapSlot.card;
+          p.spellTrapSlot = null;
+          expiredSpell._playedInMatch = true;
+          p._usedSpecialCards = p._usedSpecialCards || [];
+          p._usedSpecialCards.push(expiredSpell);
+          this.log(`✨ ${p.name}'s unplayed ${expiredSpell.name} Spell faded from the board at the end of the round.`, team === 1 ? 'team1' : 'team2');
+        } else if (p.spellTrapSlot?.card?.cardType === 'trap') {
+          p.spellTrapSlot.armed = true;
+        }
+
         // Move non-resilient board cards to graveyard; keep resilient cards on the battlefield
         ['melee', 'ranged'].forEach(rk => {
           const survivors = [];
@@ -4076,14 +4334,23 @@
             const c = p.rows[rk].pop();
             if (c.resilient) {
               c.attackedThisTurn = false;
+              c.frozenTurns = 0;
+              c.isFrozenThisTurn = false;
+              c.isSmokedThisTurn = false;
+              c.wildfireBurn = false;
+              c.mansonBoostedThisTurn = false;
               survivors.unshift(c);
               this.log(`🛡️ ${p.name}'s ${c.name} is Resilient and stays on the battlefield!`, team === 1 ? 'team1' : 'team2');
             } else {
               c.power = c.basePower;
               c.armor = GWENT_CARDS[c.id]?.armor || 0;
               c.shield = Boolean(GWENT_CARDS[c.id]?.shield);
+              c.frozenTurns = 0;
+              c.isFrozenThisTurn = false;
+              c.isSmokedThisTurn = false;
               c.mansonBoostedThisTurn = false;
               c.attackedThisTurn = false;
+              c.wildfireBurn = false;
               if (!c.isToken) p.graveyard.push(c);
             }
           }
@@ -4213,8 +4480,24 @@
           const allies = this.getAllBoardCards(team).sort((a, b) => (b.power || 0) - (a.power || 0));
           if (allies[0]) this.executeSpellEffect(team, team, allies[0]);
         } else if (spell?.targetMode === 'enemy') {
-          const enemies = this.getAllBoardCards(oppTeam).filter(c => !(c.frozenTurns > 0)).sort((a, b) => (b.power || 0) - (a.power || 0));
-          if (enemies[0]) this.executeSpellEffect(team, oppTeam, enemies[0]);
+          if (spell.id === 'spell_wildfire') {
+            const oppRows = this.state.players?.[oppTeam]?.rows || {};
+            const candidates = [];
+            ['melee', 'ranged'].forEach(rk => {
+              const rowArr = oppRows[rk] || [];
+              rowArr.forEach((c, idx) => {
+                if (!c || c.wildfireBurn) return;
+                const adjUnlit = [rowArr[idx - 1], rowArr[idx + 1]].filter(n => n && !n.wildfireBurn).length;
+                candidates.push({ card: c, score: adjUnlit * 10 + (c.power || 0) });
+              });
+            });
+            candidates.sort((a, b) => b.score - a.score);
+            const fallback = candidates[0]?.card || this.getAllBoardCards(oppTeam).sort((a, b) => (b.power || 0) - (a.power || 0))[0];
+            if (fallback) this.executeSpellEffect(team, oppTeam, fallback);
+          } else {
+            const enemies = this.getAllBoardCards(oppTeam).filter(c => !(c.frozenTurns > 0)).sort((a, b) => (b.power || 0) - (a.power || 0));
+            if (enemies[0]) this.executeSpellEffect(team, oppTeam, enemies[0]);
+          }
         } else {
           this.executeSpellEffect(team, null, null);
         }
@@ -4349,7 +4632,11 @@
       // Use any ally-boost abilities (e.g. Manson, Wolf Father) on unboosted allies first
       const booster = this.getAllBoardCards(2).find(c => this.getBoostableAlliesFor(c, 2).length > 0);
       if (booster) {
-        const allyTarget = this.getBoostableAlliesFor(booster, 2)[0];
+        const boostCandidates = this.getBoostableAlliesFor(booster, 2);
+        if (booster.boostRoleAbility?.stat === 'shield') {
+          boostCandidates.sort((a, b) => (b.power || 0) - (a.power || 0));
+        }
+        const allyTarget = boostCandidates[0];
         this.aiTimeout = setTimeout(() => {
           if (this.isMatchOver || !this.state || this.state.turnTeam !== 2) return;
           this.executeAllyBoost(2, booster, allyTarget);
@@ -4549,7 +4836,11 @@
         guard++;
         const booster = this.getAllBoardCards(team).find(c => this.getBoostableAlliesFor(c, team).length > 0);
         if (!booster) break;
-        const allyTarget = this.getBoostableAlliesFor(booster, team)[0];
+        const boostCandidates = this.getBoostableAlliesFor(booster, team);
+        if (booster.boostRoleAbility?.stat === 'shield') {
+          boostCandidates.sort((a, b) => (b.power || 0) - (a.power || 0));
+        }
+        const allyTarget = boostCandidates[0];
         this.executeAllyBoost(team, booster, allyTarget);
       }
 
@@ -4578,7 +4869,7 @@
     /**
      * Runs a complete Best-of-3 AI vs AI match synchronously and returns telemetry.
      */
-    simulateMatch({ deck1 = null, deck2 = null, name1 = 'P1 AI', name2 = 'P2 AI', starterTeam = null, passProfile1 = 'standard', passProfile2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7, commander1 = 'random', commander2 = 'random', includeSpecials = true } = {}) {
+    simulateMatch({ deck1 = null, deck2 = null, name1 = 'P1 AI', name2 = 'P2 AI', starterTeam = null, passProfile1 = 'standard', passProfile2 = 'standard', summoningSickness = false, prevLoserDraw3 = false, r3DrawCount = 2, fillHandTo5 = false, bothDraw3 = false, starterMode = 'winner', startHandSize = 7, commander1 = 'random', commander2 = 'random', includeSpecials = true, forcedSpecial1 = null, forcedSpecial2 = null } = {}) {
       this.headless = true;
       this.gameMode = 'sim';
       this.isMatchOver = false;
@@ -4610,13 +4901,15 @@
       const p1CmdCard = p1CmdDef ? this.createCommanderInstance(p1CmdDef.id, `sim_p1_cmd_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`) : null;
       const p2CmdCard = p2CmdDef ? this.createCommanderInstance(p2CmdDef.id, `sim_p2_cmd_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`) : null;
 
-      if (includeSpecials) {
+      if (includeSpecials || forcedSpecial1 || forcedSpecial2) {
         const allST = Object.values(CardReg.SPELL_TRAP_CARDS || {});
         const spellPool = allST.filter(c => c.cardType === 'spell');
         const trapPool = allST.filter(c => c.cardType === 'trap');
-        const seedSimSpecials = (deck, tag) => {
-          const spell = pickOne(spellPool);
-          const trap = pickOne(trapPool);
+        const seedSimSpecials = (deck, tag, forcedId = null) => {
+          const forcedDef = forcedId ? CardReg.SPELL_TRAP_CARDS?.[forcedId] : null;
+          if (!includeSpecials && !forcedDef) return;
+          const spell = forcedDef?.cardType === 'spell' ? forcedDef : (includeSpecials ? pickOne(spellPool) : null);
+          const trap = forcedDef?.cardType === 'trap' ? forcedDef : (includeSpecials ? pickOne(trapPool) : null);
           const extras = [
             spell ? this.createSpellTrapInstance(spell.id, `sim_${tag}_sp_${Math.random().toString(36).slice(2, 6)}`) : null,
             trap ? this.createSpellTrapInstance(trap.id, `sim_${tag}_tr_${Math.random().toString(36).slice(2, 6)}`) : null
@@ -4630,8 +4923,8 @@
             [deck[i], deck[j]] = [deck[j], deck[i]];
           }
         };
-        seedSimSpecials(p1Deck, 'p1');
-        seedSimSpecials(p2Deck, 'p2');
+        seedSimSpecials(p1Deck, 'p1', forcedSpecial1);
+        seedSimSpecials(p2Deck, 'p2', forcedSpecial2);
       }
 
       const p1DeckIds = p1Deck.map(c => c.id);
@@ -5432,16 +5725,18 @@
         } else if (activeAttacker) {
           const boostTargets = this.getBoostableAlliesFor(activeAttacker, this.state.turnTeam);
           const cfg = activeAttacker.boostRoleAbility || {};
+          const isShieldBoost = cfg.stat === 'shield';
           const boostStatLabel = cfg.stat === 'armor' ? 'Armor' : 'Power';
           const boostAmt = cfg.amount || 1;
-          const boostIcon = cfg.icon || (cfg.stat === 'armor' ? '🛡️' : '🐺');
-          const boostRoleName = cfg.role || 'ally';
+          const boostIcon = cfg.icon || (isShieldBoost ? '🔰' : (cfg.stat === 'armor' ? '🛡️' : '🐺'));
+          const boostTargetLabel = cfg.role ? `${cfg.role} ally` : 'ally';
+          const boostActionDesc = isShieldBoost ? 'grant it a Shield' : `give +${boostAmt} ${boostStatLabel}`;
           if (boostTargets.length > 0 && !activeAttacker.attackedThisTurn) {
             const atkDmg = Math.max(1, activeAttacker.power);
             const insteadNote = cfg.replacesAttack ? ' (in place of attacking)' : '';
-            hintEl.textContent = `${boostIcon} ${activeAttacker.name} (${atkDmg} Dmg): Click a glowing ${boostRoleName} ally to give +${boostAmt} ${boostStatLabel}${insteadNote}, or click an enemy to attack.`;
+            hintEl.textContent = `${boostIcon} ${activeAttacker.name} (${atkDmg} Dmg): Click a glowing ${boostTargetLabel} to ${boostActionDesc}${insteadNote}, or click an enemy to attack.`;
           } else if (boostTargets.length > 0) {
-            hintEl.textContent = `${boostIcon} ${activeAttacker.name}: Click a glowing ${boostRoleName} ally to give +${boostAmt} ${boostStatLabel}, or click ${activeAttacker.name} to cancel.`;
+            hintEl.textContent = `${boostIcon} ${activeAttacker.name}: Click a glowing ${boostTargetLabel} to ${boostActionDesc}, or click ${activeAttacker.name} to cancel.`;
           } else {
             const atkDmg = Math.max(1, activeAttacker.power);
             hintEl.textContent = `⚔️ ${activeAttacker.name} ready (${atkDmg} Dmg): Click a glowing opposing card to attack, or click ${activeAttacker.name} again to cancel.`;
@@ -5835,6 +6130,9 @@
       if (card.isSmokedThisTurn) {
         extraClasses += ' is-smoked';
       }
+      if (onBoard && card.wildfireBurn) {
+        extraClasses += ' is-wildfire-burning';
+      }
       const isSpecial = card.cardType === 'spell' || card.cardType === 'trap' || card.cardType === 'commander';
       const stClass = card.cardType === 'spell'
         ? ' card-type-spell'
@@ -5873,13 +6171,19 @@
       } else {
         const powerClass = card.power > card.basePower ? 'boosted' : (card.power < card.basePower ? 'damaged' : '');
         const twinTideActive = onBoard && ownerTeam != null && this.isDoubleHitActive(card, ownerTeam);
+        const isOutnumberedDouble = Boolean(card?.doubleHitIfOutnumbered || GWENT_CARDS[card?.id]?.doubleHitIfOutnumbered);
         const twinTideHtml = twinTideActive
-          ? `<div class="gwent-card-double-hit" title="Twin Tide Active: Hits twice when attacking!">🔱×2</div>`
+          ? (isOutnumberedDouble
+            ? `<div class="gwent-card-double-hit" title="${card.abilityTitle || 'Berzerker Fury'} Active: Attacks twice while outnumbered!">🪓×2</div>`
+            : `<div class="gwent-card-double-hit" title="Twin Tide Active: Hits twice when attacking!">🔱×2</div>`)
           : '';
         const armorHtml = card.armor > 0 ? `<div class="gwent-card-armor">🛡️${card.armor}</div>` : '';
         const shieldHtml = card.shield ? `<div class="gwent-card-shield-badge" title="Shield: Ignores next instance of damage">🔰</div>` : '';
-        const defensesHtml = (card.armor > 0 || card.shield || twinTideActive)
-          ? `<div class="gwent-card-defenses">${twinTideHtml}${shieldHtml}${armorHtml}</div>`
+        const burnHtml = (onBoard && card.wildfireBurn)
+          ? `<div class="gwent-card-burn-badge" title="Wildfire: Takes 1 damage &amp; spreads to adjacent cards at turn start">🔥</div>`
+          : '';
+        const defensesHtml = (card.armor > 0 || card.shield || twinTideActive || (onBoard && card.wildfireBurn))
+          ? `<div class="gwent-card-defenses">${burnHtml}${twinTideHtml}${shieldHtml}${armorHtml}</div>`
           : '';
         const iceBorderHtml = isFrozen
           ? `<div class="gwent-card-ice-overlay" title="Frozen: Cannot attack this turn">${this.buildIceShardCornersHtml('card')}</div>`

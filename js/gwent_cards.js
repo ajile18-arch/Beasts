@@ -187,6 +187,90 @@
     return 5 + 2 + bestEnemy * 2;
   }
 
+  function pacifistOnPlay(ctx) {
+    const { game, team, rowKey, card, logType } = ctx;
+    const myRows = game.state?.players?.[team]?.rows;
+    if (!myRows) return;
+    const hasPaladin = (rk) => (myRows[rk] || []).some(c => c && c.role === 'The Paladins');
+    const rowCount = (rk) => (myRows[rk] || []).length;
+
+    const healRow = (rk) => {
+      const list = myRows[rk] || [];
+      const rowLabel = rk === 'melee' ? 'Melee' : 'Ranged';
+      const battlefield = typeof document !== 'undefined' ? document.getElementById('gwent-battlefield') : null;
+      let healedUnits = 0;
+      let totalHealed = 0;
+      list.forEach(u => {
+        if (!u) return;
+        const amt = 2;
+        u.power = (u.power || 0) + amt;
+        healedUnits += 1;
+        totalHealed += amt;
+        const uEl = battlefield?.querySelector(`.gwent-card[data-uid="${u.uid}"]`);
+        if (battlefield && uEl) {
+          const bfRect = battlefield.getBoundingClientRect();
+          const uRect = uEl.getBoundingClientRect();
+          const pop = document.createElement('div');
+          pop.className = 'gwent-dmg-pop boost-pop';
+          pop.textContent = `+${amt} ❤️`;
+          pop.style.left = `${(uRect.left + uRect.width / 2) - bfRect.left}px`;
+          pop.style.top = `${(uRect.top + uRect.height / 2) - bfRect.top}px`;
+          battlefield.appendChild(pop);
+          setTimeout(() => pop.remove(), 680);
+        }
+      });
+      if (totalHealed > 0) {
+        window.soundFX?.playHeal?.();
+        game.log(`🕊️ ${card.name}'s Vow of Peace healed ${healedUnits} unit(s) (+2 Power each, +${totalHealed} total) in your ${rowLabel} row!`, logType);
+      }
+    };
+
+    const paladinRows = ['melee', 'ranged'].filter(hasPaladin);
+    if (paladinRows.length === 0) return;
+    if (paladinRows.length === 1) {
+      healRow(paladinRows[0]);
+      return;
+    }
+
+    if (game.isAiTeam ? game.isAiTeam(team) : (game.gameMode === 'ai' && team === 2)) {
+      healRow(rowCount('melee') >= rowCount('ranged') ? 'melee' : 'ranged');
+    } else {
+      game.promptEnemyRowChoice({
+        team,
+        oppTeam: team,
+        logType,
+        sourceName: card.name,
+        title: '🕊️ Vow of Peace — Choose Paladin Row to Heal (+2)',
+        subtitle: `Choose a row containing a Paladin for <strong>${card.name}</strong> to heal all allies by +2 Power (can overheal):`,
+        accentColor: '#facc15',
+        bgColor: '#1f1a0f',
+        titleColor: '#fef08a',
+        textColor: '#fef9c3',
+        btnBgColor: 'rgba(42,34,16,0.95)',
+        meleeLabel: '⚔️ Your Melee Row',
+        rangedLabel: '🏹 Your Ranged Row',
+        skipLog: `🕊️ ${card.name} held Vow of Peace in quiet reserve.`,
+        rowMetaFn: (rk, list) => `${list.length} unit(s) • ❤️ +${list.length * 2} total Power`,
+        onSelect: (rk) => healRow(rk)
+      });
+    }
+  }
+
+  function pacifistAiScore(ctx) {
+    const { game, team, rowKey } = ctx || {};
+    const myRows = game?.state?.players?.[team]?.rows;
+    let bestGain = 2;
+    if (myRows) {
+      const rk = rowKey || 'melee';
+      const other = rk === 'melee' ? 'ranged' : 'melee';
+      const hasPaladin = (r) => (myRows[r] || []).some(c => c && c.role === 'The Paladins');
+      const thisGain = ((myRows[rk] || []).length + 1) * 2;
+      const otherGain = hasPaladin(other) ? (myRows[other] || []).length * 2 : 0;
+      bestGain = Math.max(thisGain, otherGain);
+    }
+    return 1 + 2 + 2 + bestGain;
+  }
+
   // ---------------------------------------------------------------------------
   // Card Registry (New Mythos Card Set)
   // ---------------------------------------------------------------------------
@@ -245,6 +329,89 @@
           return (c.role || def?.role) === 'Goblin Army';
         });
         return 1 + (hasGoblinInHand ? 2 : 0);
+      }
+    },
+
+    goblin_bully: {
+      id: 'goblin_bully',
+      name: 'Goblin Bully',
+      role: 'Goblin Army',
+      element: 'earth',
+      stars: 2,
+      rarity: 'bronze',
+      border: 'silver',
+      row: 'melee',
+      basePower: 1,
+      armor: 2,
+      cardImg: 'Cards/Goblin_Bully_Card.jpg',
+      traditionalCardImg: 'Cards/Goblin_Bully_Traditional.jpg',
+      abilityTitle: 'Pack Bully',
+      abilityDesc: 'Gains +1 Power for each other Goblin Army card on your side of the board.',
+      passiveTitle: '',
+      passiveDesc: '',
+      effects: [],
+      onPlay(ctx) {
+        const { game, team, card, logType } = ctx || {};
+        const myRows = game?.state?.players?.[team]?.rows;
+        let otherGoblins = 0;
+        if (myRows) {
+          ['melee', 'ranged'].forEach(rk => {
+            (myRows[rk] || []).forEach(c => {
+              if (c && c.uid !== card?.uid && (c.role || CARDS[c.id]?.role) === 'Goblin Army') {
+                otherGoblins++;
+              }
+            });
+          });
+        }
+        if (otherGoblins > 0 && card) {
+          playSound('howl');
+          card.power += otherGoblins;
+          game.log(`🧌 ${card.name}'s Pack Bully gained +${otherGoblins} Power (${card.power}) from ${otherGoblins} Goblin Army ${otherGoblins === 1 ? 'ally' : 'allies'} on your board!`, logType);
+        } else if (card) {
+          game.log(`🧌 ${card.name} stomped onto the Melee row, looking for Goblin Army allies to bully behind.`, logType);
+        }
+      },
+      estimateAiValue(rowKey, ctx) {
+        const { game, team } = ctx || {};
+        const myRows = game?.state?.players?.[team]?.rows;
+        let otherGoblins = 0;
+        if (myRows) {
+          ['melee', 'ranged'].forEach(rk => {
+            (myRows[rk] || []).forEach(c => {
+              if (c && (c.role || CARDS[c.id]?.role) === 'Goblin Army') otherGoblins++;
+            });
+          });
+        }
+        return 1 + 1 + otherGoblins;
+      }
+    },
+
+    goblin_berzerker: {
+      id: 'goblin_berzerker',
+      name: 'Goblin Berzerker',
+      role: 'Goblin Army',
+      element: 'earth',
+      stars: 3,
+      rarity: 'gold',
+      border: 'gold',
+      row: 'melee',
+      basePower: 2,
+      armor: 1,
+      shield: true,
+      doubleHitIfOutnumbered: true,
+      cardImg: 'Cards/Goblin_Berzerker_Card.jpg',
+      traditionalCardImg: 'Cards/Goblin_Berzerker_Traditional.jpg',
+      abilityTitle: 'Berzerker Fury',
+      abilityDesc: 'Starts with a Shield. Attacks twice if your opponent has more cards on the board.',
+      passiveTitle: 'Shield',
+      passiveDesc: 'Ignores the next instance of damage, then the Shield breaks.',
+      effects: [],
+      estimateAiValue(rowKey, ctx) {
+        const { game, team, oppTeam } = ctx || {};
+        const myCount = game?.getAllBoardCards ? game.getAllBoardCards(team).length : 0;
+        const oppCount = game?.getAllBoardCards ? game.getAllBoardCards(oppTeam).length : 0;
+        const outnumbered = oppCount > (myCount + 1);
+        return 2 + 1 + 1.5 + (outnumbered ? 2 : 0.5);
       }
     },
 
@@ -1246,6 +1413,37 @@
       }
     },
 
+    the_nieces_animated: {
+      id: 'the_nieces_animated',
+      name: 'The Nieces (Animated)',
+      baseCardId: 'the_nieces',
+      isAnimatedSpecial: true,
+      role: 'Witch',
+      element: 'magic',
+      stars: 2,
+      rarity: 'silver',
+      border: 'silver',
+      maxDeckCopies: 2,
+      row: 'melee',
+      basePower: 3,
+      armor: 0,
+      cardImg: 'Cards/The_Nieces_Card.jpg',
+      traditionalCardImg: 'Cards/The_Nieces_Traditional.jpg',
+      animatedCardVideo: 'Cards_Animated/The_Nieces_Full_Art_Special.mp4',
+      animatedTraditionalVideo: 'Cards_Animated/The_Nieces_Traditional_Special.mp4',
+      abilityTitle: 'Triple Mischief',
+      abilityDesc: 'Deals 1 damage to 3 random enemies when played (+1 damage per other Witch on your board).',
+      passiveTitle: 'Deck Limit: 2',
+      passiveDesc: 'Limited to 2 copies per playing deck.',
+      effects: [],
+      onPlay(ctx) {
+        return CARDS.the_nieces.onPlay(ctx);
+      },
+      aiScore(ctx) {
+        return CARDS.the_nieces.aiScore(ctx);
+      }
+    },
+
     baby_lucia: {
       id: 'baby_lucia',
       name: 'Baby Lucia',
@@ -1526,6 +1724,102 @@
         return 2 + 0.5 + bestCluster;
       }
     },
+    wytham_the_shield: {
+      id: 'wytham_the_shield',
+      name: 'Wytham The Shield',
+      role: 'The Paladins',
+      element: 'metal',
+      stars: 3,
+      rarity: 'gold',
+      border: 'gold',
+      row: 'melee',
+      basePower: 2,
+      armor: 2,
+      shield: true,
+      boostRoleAbility: { role: null, stat: 'shield', replacesAttack: true, icon: '🔰' },
+      cardImg: 'Cards/Wytham_The_Shield_Card.jpg',
+      traditionalCardImg: 'Cards/Wytham_The_Shield_Traditional.jpg',
+      abilityTitle: 'Living Bulwark',
+      abilityDesc: 'Starts with a Shield. Once per turn, if Wytham has not attacked, select another allied card to grant it a Shield instead of attacking.',
+      passiveTitle: 'Shield',
+      passiveDesc: 'Ignores the next instance of damage, then the Shield breaks.',
+      effects: []
+    },
+
+    marcus_the_acolyte: {
+      id: 'marcus_the_acolyte',
+      name: 'Marcus the Acolyte',
+      role: 'The Paladins',
+      element: 'metal',
+      stars: 3,
+      rarity: 'gold',
+      border: 'gold',
+      row: 'ranged',
+      basePower: 1,
+      armor: 1,
+      shield: true,
+      startOfTurnAdjacentHeal: 2,
+      cardImg: 'Cards/Marcus_the_Acolyte_Card.jpg',
+      traditionalCardImg: 'Cards/Marcus_the_Acolyte_Traditional.jpg',
+      abilityTitle: "Acolyte's Mend",
+      abilityDesc: 'At the start of your turn, heal the cards to his left and right by 2 (can overheal).',
+      passiveTitle: 'Shield',
+      passiveDesc: 'Ignores the next instance of damage, then the Shield breaks.',
+      effects: []
+    },
+
+    the_pacifist: {
+      id: 'the_pacifist',
+      name: 'The Pacifist',
+      role: 'The Paladins',
+      element: 'metal',
+      stars: 5,
+      rarity: 'gold',
+      border: 'decorative-gold',
+      maxDeckCopies: 1,
+      row: 'agile',
+      basePower: 1,
+      armor: 4,
+      shield: true,
+      cardImg: 'Cards/The_Pacifist_Card.jpg',
+      traditionalCardImg: 'Cards/The_Pacifist_Traditional.jpg',
+      abilityTitle: 'Vow of Peace',
+      abilityDesc: 'When played, heal all allied cards in a row containing a Paladin by 2 (can overheal).',
+      passiveTitle: 'Deck Limit: 1',
+      passiveDesc: 'Limited to 1 copy per playing deck. Starts with a Shield.',
+      effects: [],
+      onPlay: pacifistOnPlay,
+      aiScore: pacifistAiScore
+    },
+
+    the_pacifist_animated: {
+      id: 'the_pacifist_animated',
+      name: 'The Pacifist (Animated)',
+      baseCardId: 'the_pacifist',
+      isAnimatedSpecial: true,
+      role: 'The Paladins',
+      element: 'metal',
+      stars: 5,
+      rarity: 'gold',
+      border: 'decorative-gold',
+      maxDeckCopies: 1,
+      row: 'agile',
+      basePower: 1,
+      armor: 4,
+      shield: true,
+      cardImg: 'Cards/The_Pacifist_Card.jpg',
+      traditionalCardImg: 'Cards/The_Pacifist_Traditional.jpg',
+      animatedCardVideo: 'Cards_Animated/The_Pacifist_Full_Art_Special.mp4',
+      animatedTraditionalVideo: 'Cards_Animated/The_Pacifist_Traditional_Special.mp4',
+      abilityTitle: 'Vow of Peace',
+      abilityDesc: 'When played, heal all allied cards in a row containing a Paladin by 2 (can overheal).',
+      passiveTitle: 'Deck Limit: 1',
+      passiveDesc: 'Limited to 1 copy per playing deck. Starts with a Shield.',
+      effects: [],
+      onPlay: pacifistOnPlay,
+      aiScore: pacifistAiScore
+    },
+
     hydra_head_token: {
       id: 'hydra_head_token',
       name: 'Hydra Head',
@@ -1553,6 +1847,8 @@
     standard: [
       'goblin_soldier', 'goblin_soldier', 'goblin_soldier',
       'goblin_archer', 'goblin_archer', 'goblin_archer',
+      'goblin_bully', 'goblin_bully',
+      'goblin_berzerker',
       'orc_infantry', 'orc_infantry',
       'orc_slinger', 'orc_slinger',
       'werewolf_pup', 'werewolf_pup',
@@ -1583,7 +1879,10 @@
       'koda_brother_bear',
       'treena_sister_bear',
       'ralph_brother_bear',
-      'zorbo_brother_bear'
+      'zorbo_brother_bear',
+      'wytham_the_shield',
+      'marcus_the_acolyte',
+      'the_pacifist'
     ]
   };
 
@@ -1900,11 +2199,23 @@
       est += 2;
     }
     if (cardDef?.boostRoleAbility) {
-      const roleAllies = game.getAllBoardCards(team).filter(c => c.role === cardDef.boostRoleAbility.role).length;
-      est += roleAllies * (cardDef.boostRoleAbility.amount || 1);
+      const bCfg = cardDef.boostRoleAbility;
+      const roleAllies = game.getAllBoardCards(team).filter(c =>
+        (!bCfg.role || c.role === bCfg.role) &&
+        (bCfg.stat !== 'shield' || !c.shield)
+      ).length;
+      est += bCfg.stat === 'shield'
+        ? (roleAllies > 0 ? 2 : 0.5)
+        : roleAllies * (bCfg.amount || 1);
     }
     if (cardDef?.lifestealHeal) {
       est += 1;
+    }
+    if (cardDef?.startOfTurnAdjacentHeal) {
+      const targetRowCards = game.state?.players?.[team]?.rows?.[rowKey] || [];
+      const healAmt = cardDef.startOfTurnAdjacentHeal;
+      const neighbors = Math.min(2, targetRowCards.length);
+      est += neighbors * healAmt * 1.25;
     }
     const myRows = game.state.players[team].rows;
     const oppRows = game.state.players[oppTeam].rows;
@@ -2149,6 +2460,24 @@
       passiveTitle: '1-Turn Arming',
       passiveDesc: 'Becomes active at the start of your next turn.'
     },
+    spell_wildfire: {
+      id: 'spell_wildfire',
+      name: 'Wildfire',
+      cardType: 'spell',
+      icon: '🔥',
+      element: 'fire',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      targetMode: 'enemy',
+      cardImg: 'Cards/Wildfire_Card.jpg',
+      traditionalCardImg: 'Cards/Wildfire_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Wildfire',
+      abilityDesc: 'Ignite a target enemy card for 1 damage. At the start of each turn, it takes 1 damage and spreads Wildfire to adjacent cards on its row.',
+      passiveTitle: '1-Turn Arming',
+      passiveDesc: 'Becomes active at the start of your next turn.'
+    },
     spell_aegis_ward: {
       id: 'spell_aegis_ward',
       name: 'Aegis Ward',
@@ -2244,6 +2573,24 @@
       abilityDesc: 'When an allied unit would take lethal damage, cancel the attack and return it to your hand with +2 Power and +2 Armor.',
       passiveTitle: 'Hidden Trigger',
       passiveDesc: 'Arms on end of turn. Triggers automatically when an enemy attack would destroy an ally.'
+    },
+    trap_chessmaster: {
+      id: 'trap_chessmaster',
+      name: 'Chessmaster',
+      cardType: 'trap',
+      trigger: 'on_enemy_set_spell_trap',
+      icon: '♟️',
+      element: 'magic',
+      stars: 3,
+      rarity: 'gold',
+      row: 'spell_trap',
+      cardImg: 'Cards/Chessmaster_Card.jpg',
+      traditionalCardImg: 'Cards/Chessmaster_Traditional.jpg',
+      frameImg: 'Cards/Trap_Card_Frame.png',
+      abilityTitle: 'Chessmaster',
+      abilityDesc: 'When the enemy places a Spell or Trap card, destroy it and draw a random card from your deck into your hand.',
+      passiveTitle: 'Hidden Trigger',
+      passiveDesc: 'Arms on end of turn. Triggers automatically when the opponent places a Spell or Trap card.'
     },
     trap_mirror_aegis: {
       id: 'trap_mirror_aegis',

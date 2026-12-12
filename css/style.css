@@ -13818,6 +13818,21 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
+.gwent-card-burn-badge {
+  font-size: 12px;
+  line-height: 1;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid #fb923c;
+  border-radius: 50%;
+  padding: 2px;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.75);
+}
+
+.gwent-card.is-wildfire-burning {
+  box-shadow: 0 0 14px rgba(249, 115, 22, 0.78), inset 0 0 12px rgba(239, 68, 68, 0.45) !important;
+  border-color: #fb923c !important;
+}
+
 .gwent-dmg-pop.shield-pop {
   color: #38bdf8 !important;
   text-shadow: 0 2px 8px rgba(14, 165, 233, 0.85) !important;
@@ -21262,6 +21277,94 @@ button, .ui-btn, .grid-cell, .unit-entity, .roster-card {
 .card-sleeve-badge.compact {
   padding: 0 4px;
   font-size: 8.5px;
+}
+
+.card-top-badges {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.card-top-badges .card-slab-badge,
+.card-top-badges .card-sleeve-badge {
+  position: static;
+  top: auto;
+  left: auto;
+}
+
+.card-grade-report-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  line-height: 1.2;
+  font-weight: 900;
+  color: #fef08a;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(250, 204, 21, 0.78);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.card-grade-report-btn:hover {
+  transform: scale(1.1);
+  border-color: #fde047;
+  background: rgba(120, 53, 15, 0.95);
+}
+
+.card-grade-report-btn.compact {
+  padding: 0 4px;
+  font-size: 8.5px;
+}
+
+#card-grade-report-modal {
+  z-index: 12050;
+}
+
+.card-grade-report-dialog {
+  max-width: 620px;
+  width: 94%;
+  max-height: 88vh;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(24, 15, 10, 0.94) 0%, rgba(12, 8, 6, 0.98) 100%);
+  border: 2px solid rgba(212, 175, 55, 0.58);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92), inset 0 0 28px rgba(212, 175, 55, 0.12);
+}
+
+.card-grade-report-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.card-grade-report-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(30, 41, 59, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #fef3c7;
 }
 
 .sleeve-picker-dialog {
